@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "378628225319",
+    "project_id": "liftlog-lang-2026",
+    "storage_bucket": "liftlog-lang-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:378628225319:android:e6f1b54b7e4777dff5d102",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "378628225319-i2b5i0rk6j5mk41ml6fqbjbp2mnfkt7t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_3xFcaJzEN3TirEgqY1j0sM8g-h1fiFA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "378628225319-i2b5i0rk6j5mk41ml6fqbjbp2mnfkt7t.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "378628225319-24gsgofsdrpgajmiad231edllndcvblm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.flutterApplication1"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
