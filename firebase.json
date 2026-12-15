@@ -1,1 +1,39 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"liftlog-lang-2026","appId":"1:378628225319:android:e6f1b54b7e4777dff5d102","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"liftlog-lang-2026","configurations":{"android":"1:378628225319:android:e6f1b54b7e4777dff5d102","ios":"1:378628225319:ios:a0565139e743069df5d102","macos":"1:378628225319:ios:a0565139e743069df5d102","web":"1:378628225319:web:2ac16c823df914a2f5d102","windows":"1:378628225319:web:164b53bb8a7136b9f5d102"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "liftlog-lang-2026",
+          "appId": "1:378628225319:android:e6f1b54b7e4777dff5d102",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "liftlog-lang-2026",
+          "configurations": {
+            "android": "1:378628225319:android:e6f1b54b7e4777dff5d102",
+            "ios": "1:378628225319:ios:a0565139e743069df5d102",
+            "macos": "1:378628225319:ios:a0565139e743069df5d102",
+            "web": "1:378628225319:web:2ac16c823df914a2f5d102",
+            "windows": "1:378628225319:web:164b53bb8a7136b9f5d102"
+          }
+        }
+      }
+    }
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}
