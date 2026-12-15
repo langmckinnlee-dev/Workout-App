@@ -36,6 +36,12 @@ class AppStore extends ChangeNotifier {
   /// Daily water goal in glasses (changed on the Settings page).
   int waterGoal = 8;
 
+    /// Lowercased names of "Your exercises" the user removed from the picker.
+  final Set<String> hiddenExercises = {};
+
+  /// Picker edits, keyed by the lowercased ORIGINAL exercise name.
+  final Map<String, Map<String, dynamic>> exerciseEdits = {};
+
   /// Call once from main() after Firebase.initializeApp().
   void init() {
     _authSub?.cancel();
@@ -48,6 +54,8 @@ class AppStore extends ChangeNotifier {
     _workouts.clear();
     _water.clear();
     waterGoal = 8;
+    hiddenExercises.clear();
+    exerciseEdits.clear();
     loaded = false;
     _uid = user?.uid;
     notifyListeners();
@@ -57,7 +65,18 @@ class AppStore extends ChangeNotifier {
     final userDoc = _db.collection('users').doc(user.uid);
 
     _profileSub = userDoc.snapshots().listen((snap) {
-      waterGoal = (snap.data()?['waterGoal'] as num?)?.toInt() ?? 8;
+      final data = snap.data();
+      waterGoal = (data?['waterGoal'] as num?)?.toInt() ?? 8;
+
+      hiddenExercises
+        ..clear()
+        ..addAll((data?['hiddenExercises'] as List? ?? const []).cast<String>());
+
+      exerciseEdits.clear();
+      final edits = data?['exerciseEdits'] as Map? ?? const {};
+      edits.forEach((k, v) =>
+          exerciseEdits[k as String] = Map<String, dynamic>.from(v as Map));
+
       notifyListeners();
     });
 
@@ -147,4 +166,58 @@ class AppStore extends ChangeNotifier {
         .doc(uid)
         .set({'waterGoal': goal}, SetOptions(merge: true));
   }
+    // ---- your custom exercises (picker only; past workouts are untouched) ----
+
+  DocumentReference<Map<String, dynamic>>? get _userDoc =>
+      _uid == null ? null : _db.collection('users').doc(_uid);
+
+  /// Remove an exercise from "Your exercises".
+  Future<void> hideExercise(String key) async {
+    hiddenExercises.add(key);
+    exerciseEdits.remove(key);
+    notifyListeners();
+    await _userDoc?.set({
+      'hiddenExercises': FieldValue.arrayUnion([key]),
+      'exerciseEdits': {key: FieldValue.delete()},
+    }, SetOptions(merge: true));
+  }
+
+  /// Bring a removed exercise back (used when the user re-adds it by name).
+  Future<void> unhideExercise(String name) async {
+    final key = name.trim().toLowerCase();
+    if (!hiddenExercises.remove(key)) return;
+    notifyListeners();
+    await _userDoc?.set({
+      'hiddenExercises': FieldValue.arrayRemove([key]),
+    }, SetOptions(merge: true));
+  }
+
+  /// Save a new name / muscles for an exercise in the picker.
+  Future<void> editExercise(
+    String key,
+    String name,
+    List<String> primary,
+    List<String> secondary,
+  ) async {
+    final edit = {'name': name, 'primary': primary, 'secondary': secondary};
+    exerciseEdits[key] = edit;
+    notifyListeners();
+    await _userDoc?.set({
+      'exerciseEdits': {key: edit},
+    }, SetOptions(merge: true));
+  }
+  /// How many different days have at least one exercise logged.
+  int get daysLogged => _workouts.values.where((l) => l.isNotEmpty).length;
+    /// Every exercise logged on days between [from] and [to] (inclusive).
+  Iterable<Exercise> exercisesBetween(DateTime from, DateTime to) sync* {
+    final start = dayKey(from);
+    final end = dayKey(to);
+    for (final entry in _workouts.entries) {
+      if (!entry.key.isBefore(start) && !entry.key.isAfter(end)) {
+        yield* entry.value;
+      }
+    }
+  }
 }
+
+

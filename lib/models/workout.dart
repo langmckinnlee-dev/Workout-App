@@ -1,3 +1,5 @@
+import 'muscle_group.dart';
+
 /// One set: how much weight you lifted and for how many reps.
 class SetEntry {
   SetEntry({required this.weight, required this.reps});
@@ -15,9 +17,29 @@ class SetEntry {
 
 /// One exercise (e.g. Bench Press) and the sets you've logged for it.
 class Exercise {
-  Exercise(this.name);
+  Exercise(
+    this.name, {
+    this.primary = const [],
+    this.secondary = const [],
+    this.toFailure = false,
+    this.intensity = 8,
+  });
 
   final String name;
+
+  /// Muscles this exercise mainly works.
+  /// Empty means none were chosen, so the app guesses from the name instead.
+  final List<MuscleGroup> primary;
+
+  /// Muscles that help out (they get a smaller, muscle-specific share).
+  final List<MuscleGroup> secondary;
+
+  /// True if you took the sets to failure (couldn't do another rep).
+  bool toFailure;
+
+  /// How hard the exercise felt, 1 (easy) to 10 (nothing left in the tank).
+  int intensity;
+
   final List<SetEntry> sets = [];
 
   /// "Volume" = weight x reps, summed over every set.
@@ -27,15 +49,32 @@ class Exercise {
   Map<String, dynamic> toMap() => {
         'name': name,
         'sets': sets.map((s) => s.toMap()).toList(),
+        'primary': primary.map((m) => m.name).toList(),
+        'secondary': secondary.map((m) => m.name).toList(),
+        'toFailure': toFailure,
+        'intensity': intensity,
       };
 
   factory Exercise.fromMap(Map<String, dynamic> m) {
-    final e = Exercise(m['name'] as String);
+    final e = Exercise(
+      m['name'] as String,
+      primary: _parseMuscles(m['primary']),
+      secondary: _parseMuscles(m['secondary']),
+      toFailure: m['toFailure'] as bool? ?? false,
+      intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
+    );
     for (final s in (m['sets'] as List? ?? const [])) {
       e.sets.add(SetEntry.fromMap(Map<String, dynamic>.from(s as Map)));
     }
     return e;
   }
+
+  /// Turns saved muscle names back into MuscleGroups (unknown names are skipped).
+  static List<MuscleGroup> _parseMuscles(Object? raw) => [
+        for (final name in (raw as List? ?? const []))
+          for (final m in MuscleGroup.values)
+            if (m.name == name) m,
+      ];
 }
 
 String formatWeight(double w) =>

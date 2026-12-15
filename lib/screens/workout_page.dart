@@ -3,6 +3,8 @@ import 'package:flutter_application_1/widgets/exercise_card.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/add_exercise_sheet.dart';
+
 import '../theme.dart';
 
 
@@ -24,34 +26,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
   bool get _isToday => dayKey(widget.date) == dayKey(DateTime.now());
 
   Future<void> _addExercise() async {
-    var name = '';
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New exercise'),
-        content: TextField(
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g. Back Squat'),
-          onChanged: (value) => name = value,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, name.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-
+    final exercise = await showAddExerciseSheet(context);
     if (!mounted) return;
-    if (result != null && result.isNotEmpty) {
-      _exercises.add(Exercise(result));
+    if (exercise != null) {
+      _exercises.add(exercise);
       _store.saveDay(widget.date);
     }
   }
@@ -161,6 +139,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
                               exercises.remove(e);
                               _store.saveDay(widget.date);
                             },
+                            // Saves the intensity slider and "to failure" box.
+                            onChanged: () => _store.saveDay(widget.date),
                           );
                         },
                       ),

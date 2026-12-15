@@ -1,22 +1,40 @@
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
-
 import '../theme.dart';
 
-class ExerciseCard extends StatelessWidget {
+class ExerciseCard extends StatefulWidget {
   const ExerciseCard({
     super.key,
     required this.exercise,
     required this.onAddSet,
     required this.onDeleteSet,
     required this.onDeleteExercise,
+    this.onChanged,
   });
 
   final Exercise exercise;
   final VoidCallback onAddSet;
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
+
+  /// Called after "to failure" or intensity changes, so the page can save.
+  final VoidCallback? onChanged;
+
+  @override
+  State<ExerciseCard> createState() => _ExerciseCardState();
+}
+
+class _ExerciseCardState extends State<ExerciseCard> {
+  Exercise get exercise => widget.exercise;
+
+  String _intensityLabel(int i) {
+    if (i <= 3) return 'Easy';
+    if (i <= 5) return 'Moderate';
+    if (i <= 7) return 'Hard';
+    if (i <= 9) return 'Very hard';
+    return 'Max effort';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +63,7 @@ class ExerciseCard extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
                   tooltip: 'Remove exercise',
-                  onPressed: onDeleteExercise,
+                  onPressed: widget.onDeleteExercise,
                 ),
               ],
             ),
@@ -77,14 +95,54 @@ class ExerciseCard extends StatelessWidget {
                 trailing: IconButton(
                   icon: const Icon(Icons.close, size: 18),
                   tooltip: 'Delete set',
-                  onPressed: () => onDeleteSet(i),
+                  onPressed: () => widget.onDeleteSet(i),
                 ),
               ),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: kBlue),
-              onPressed: onAddSet,
+              onPressed: widget.onAddSet,
               icon: const Icon(Icons.add),
               label: const Text('Add set'),
+            ),
+            const Divider(height: 24),
+            // ---- how hard was it? ----
+            Row(
+              children: [
+                const Text('Intensity',
+                    style: TextStyle(color: Colors.white70)),
+                const Spacer(),
+                Text(
+                  '${exercise.intensity} / 10 · ${_intensityLabel(exercise.intensity)}',
+                  style: const TextStyle(color: kGreen),
+                ),
+              ],
+            ),
+            Slider(
+              value: exercise.intensity.toDouble(),
+              min: 1,
+              max: 10,
+              divisions: 9,
+              activeColor: kBlue,
+              label: '${exercise.intensity}',
+              onChanged: (v) => setState(() => exercise.intensity = v.round()),
+              onChangeEnd: (_) => widget.onChanged?.call(),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: kBlue,
+              checkColor: Colors.black,
+              title: const Text('Taken to failure'),
+              subtitle: const Text(
+                "Couldn't do another rep",
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              value: exercise.toFailure,
+              onChanged: (v) {
+                setState(() => exercise.toFailure = v ?? false);
+                widget.onChanged?.call();
+              },
             ),
           ],
         ),
