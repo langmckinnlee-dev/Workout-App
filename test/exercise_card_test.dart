@@ -133,6 +133,9 @@ void main() {
     expect(inCard('Bench', find.text('135')), findsOneWidget);
   });
 
+  Finder inDialog(String text) => find.descendant(
+      of: find.byType(AlertDialog), matching: find.text(text));
+
   testWidgets('deleting an exercise deletes only its own unsaved sets',
       (tester) async {
     await open(tester, [Exercise('Bench'), Exercise('Squat')]);
@@ -140,7 +143,8 @@ void main() {
     await typeSet(tester, 'Squat', ['225', '5']);
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
-    expect(find.textContaining('along with 1 unsaved set.'), findsOneWidget);
+    expect(inDialog('Bench'), findsOneWidget);
+    expect(inDialog('1 unsaved set'), findsOneWidget);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
@@ -207,8 +211,8 @@ void main() {
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
     expect(find.text('Do you want to delete this exercise?'), findsOneWidget);
-    expect(find.text('Bench will be removed from this workout.'),
-        findsOneWidget);
+    expect(inDialog('Bench'), findsOneWidget);
+    expect(inDialog('Nothing logged yet'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(exercises, hasLength(1));
@@ -227,7 +231,8 @@ void main() {
     await open(tester, exercises);
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
-    expect(find.textContaining('along with 1 saved set.'), findsOneWidget);
+    expect(inDialog('Bench'), findsOneWidget);
+    expect(inDialog('1 saved set'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(exercises, hasLength(1));

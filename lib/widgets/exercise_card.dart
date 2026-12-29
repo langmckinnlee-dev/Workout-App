@@ -71,6 +71,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
   Exercise get exercise => widget.exercise;
   List<SetDraft> get _drafts => widget.drafts;
 
+  /// True while asking whether to delete this exercise.
+  bool _askingToDelete = false;
+
   String _intensityLabel(int i) {
     if (i <= 3) return 'Easy';
     if (i <= 5) return 'Moderate';
@@ -119,20 +122,29 @@ class _ExerciseCardState extends State<ExerciseCard> {
     }
 
     String count(int n, String kind) => '$n $kind${n == 1 ? '' : 's'}';
-    final what = [
+    final what = <String>[
       if (saved > 0) count(saved, exercise.isTimed ? 'saved time' : 'saved set'),
       if (unsaved > 0)
         exercise.isTimed ? 'the running time' : count(unsaved, 'unsaved set'),
     ].join(' and ');
+    setState(() => _askingToDelete = true);
     final ok = await confirmDelete(
       context,
       title: 'Do you want to delete this exercise?',
+      item: DeleteItem(
+        icon: _icon,
+        color: _color,
+        name: exercise.name,
+        details: what.isEmpty ? 'Nothing logged yet' : what,
+      ),
       message: what.isEmpty
-          ? '${exercise.name} will be removed from this workout.'
-          : '${exercise.name} will be removed from this workout, along with '
-              '$what.',
+          ? 'It will be removed from this workout.'
+          : "Everything logged on it will be deleted too. This can't be "
+              'undone.',
     );
-    if (ok && mounted) delete();
+    if (!mounted) return;
+    setState(() => _askingToDelete = false);
+    if (ok) delete();
   }
 
   /// Saves every filled-in set. Untouched blank ones stay on the card.
@@ -471,6 +483,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ? kCardioColor
       : areaColor(targetOf(exercise)?.primary.firstOrNull, orElse: kBlue);
 
+  IconData get _icon =>
+      isCardio(exercise) ? Icons.directions_run : Icons.accessibility_new;
+
   /// The logged set that is the personal best, or -1 if it was another day.
   int get _bestIndex {
     final best = widget.best;
@@ -494,6 +509,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Panel(
         padding: const EdgeInsets.all(16),
+        outline: _askingToDelete ? kRed : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -541,11 +557,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           child: InkWell(
             borderRadius: BorderRadius.circular(13),
             onTap: () => showExerciseMuscles(context, exercise),
-            child: IconBadge(
-                isCardio(exercise)
-                    ? Icons.directions_run
-                    : Icons.accessibility_new,
-                color: _color),
+            child: IconBadge(_icon, color: _color),
           ),
         ),
         const SizedBox(width: 12),

@@ -45,16 +45,25 @@ class Panel extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding = const EdgeInsets.all(18),
+    this.outline,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsets padding;
 
+  /// Draws a line in this color around the panel.
+  final Color? outline;
+
   @override
   Widget build(BuildContext context) => Material(
         color: kSurface,
-        borderRadius: BorderRadius.circular(22),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: outline == null
+              ? BorderSide.none
+              : BorderSide(color: outline!, width: 3),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
