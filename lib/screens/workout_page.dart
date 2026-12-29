@@ -173,7 +173,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 ),
               if (_timed)
                 WorkoutTimerBar(
-                    timer: _store.timer, onFinishCardio: _finishCardio),
+                  timer: _store.timer,
+                  onFinishCardio: _finishCardio,
+                  restGoal: _store.restGoal,
+                  onRestGoal: _store.setRestGoal,
+                ),
               Expanded(
                 child: exercises.isEmpty
                     ? _EmptyWorkout(date: widget.date)

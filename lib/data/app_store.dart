@@ -55,6 +55,9 @@ class AppStore extends ChangeNotifier {
   /// Daily water goal in glasses (changed on the Settings page).
   int waterGoal = 8;
 
+  /// Seconds of rest after which the timer says to go again, or null for never.
+  int? restGoal;
+
   /// The user's body weight in lb (Settings page), or null if not set.
   double? bodyWeight;
 
@@ -108,6 +111,7 @@ class AppStore extends ChangeNotifier {
     drafts.clear();
     timer.stop();
     waterGoal = 8;
+    restGoal = null;
     bodyWeight = null;
     hiddenExercises.clear();
     exerciseEdits.clear();
@@ -125,6 +129,7 @@ class AppStore extends ChangeNotifier {
       final data = snap.data();
       waterGoal = (data?['waterGoal'] as num?)?.toInt() ?? 8;
       bodyWeight = (data?['bodyWeight'] as num?)?.toDouble();
+      restGoal = (data?['restGoal'] as num?)?.toInt();
 
       hiddenExercises
         ..clear()
@@ -209,6 +214,7 @@ class AppStore extends ChangeNotifier {
       'email': email,
       'waterGoal': waterGoal,
       'bodyWeight': bodyWeight,
+      'restGoalSeconds': restGoal,
       'agreedToTermsVersion': _consentVersion,
       'hiddenExercises': hiddenExercises.toList(),
       'exerciseEdits': exerciseEdits,
@@ -387,6 +393,15 @@ class AppStore extends ChangeNotifier {
         .collection('users')
         .doc(uid)
         .set({'waterGoal': goal}, SetOptions(merge: true));
+  }
+
+  void setRestGoal(int? seconds) {
+    restGoal = seconds;
+    notifyListeners();
+    _userDoc?.set(
+      {'restGoal': seconds ?? FieldValue.delete()},
+      SetOptions(merge: true),
+    );
   }
 
   /// Used for bodyweight sets saved from now on. Null clears it.

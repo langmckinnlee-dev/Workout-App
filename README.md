@@ -9,6 +9,7 @@ with Flutter and Firebase.
   separately for unilateral lifts
 - New sets are filled in with last time's numbers, and saved sets can be edited
 - Save workouts as routines, or repeat an earlier one with one tap
+- Set and rest timers, with an alert when you've rested long enough
 - A progress chart for every exercise, and a celebration for personal bests
 - Pick from preset exercises or create your own and choose the muscles worked
 - Front and back body heatmap of 20 muscles for today, the last 7 days, the last

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/data/workout_timer.dart';
 import 'package:flutter_application_1/widgets/workout_timer_bar.dart';
@@ -39,6 +40,44 @@ void main() {
     expect(first.setSeconds, 20);
     expect(second.restSeconds, isNull);
     expect(timer.isTiming(second), isTrue);
+  });
+
+  testWidgets('says to go, once, when the rest was long enough',
+      (tester) async {
+    var alerts = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') alerts++;
+      return null;
+    });
+    int? goal = 90;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: StatefulBuilder(
+                builder: (_, setState) => WorkoutTimerBar(
+                    timer: timer,
+                    restGoal: goal,
+                    onRestGoal: (g) => setState(() => goal = g))))));
+    timer.startRest();
+    Future<void> tick(int seconds) async {
+      wait(Duration(seconds: seconds));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await tick(80);
+    expect(find.text('Rest  1:20'), findsOneWidget);
+    expect(alerts, 0);
+    await tick(10);
+    expect(find.text('Go!  1:30'), findsOneWidget);
+    await tick(10);
+    expect(alerts, 1);
+
+    await tester.tap(find.byTooltip('Rest alert'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No alert'));
+    await tester.pumpAndSettle();
+    expect(goal, isNull);
+    expect(find.text('Rest  1:40'), findsOneWidget);
   });
 
   testWidgets('the bar counts up, then switches to rest', (tester) async {
