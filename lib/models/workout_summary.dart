@@ -43,12 +43,13 @@ bool _isCardio(String exerciseName) {
   return _cardio.hasMatch(name) && !_notCardio.hasMatch(name);
 }
 
-/// What kind of workout it was, e.g. "Push", "Upper" or "Legs + Abs".
+/// What kind of workout it was, e.g. "Push", "Chest & Back" or "Legs + Abs".
 String workoutType(List<Exercise> exercises) {
   final anySets = exercises.any((e) => e.sets.isNotEmpty);
   var push = 0, pull = 0, legs = 0;
   var sideDelts = 0, lowerBack = 0; // these fit in with more than one type
-  var abs = false, cardio = false, onlyArms = true;
+  var abs = false, cardio = false;
+  final byRegion = {for (final r in BodyRegion.values) r: 0};
 
   for (final e in exercises) {
     // Before anything is logged, go by the exercises alone.
@@ -65,7 +66,10 @@ String workoutType(List<Exercise> exercises) {
       abs = true;
       continue;
     }
-    onlyArms = onlyArms && main.region == BodyRegion.arms;
+    final region = target.primary.contains(MuscleGroup.lowerBack)
+        ? BodyRegion.back
+        : main.region;
+    byRegion[region] = byRegion[region]! + sets;
     if (target.primary.contains(MuscleGroup.lowerBack)) {
       lowerBack += sets;
     } else if (main == MuscleGroup.sideDelts) {
@@ -96,17 +100,30 @@ String workoutType(List<Exercise> exercises) {
   }
 
   // A few extra sets of something else don't change the type.
-  final enough = [push, pull, legs].reduce(math.max) * 0.4;
-  final hasPush = push > 0 && push >= enough;
-  final hasPull = pull > 0 && pull >= enough;
-  final hasLegs = legs > 0 && legs >= enough;
+  bool enough(int sets, Iterable<int> all) =>
+      sets > 0 && sets >= all.reduce(math.max) * 0.4;
+  final hasPush = enough(push, [push, pull, legs]);
+  final hasPull = enough(pull, [push, pull, legs]);
+  final hasLegs = enough(legs, [push, pull, legs]);
   final legsName = backWithLegs ? 'Lower' : 'Legs';
 
+  bool has(BodyRegion region) => enough(byRegion[region]!, byRegion.values);
+  final onlyArms = byRegion[BodyRegion.arms]! > 0 &&
+      byRegion[BodyRegion.arms] == push + pull + legs;
+  final chestAndBack = has(BodyRegion.chest) &&
+      has(BodyRegion.back) &&
+      !has(BodyRegion.shoulders);
+
   final parts = [
-    if (hasPush && hasPull && hasLegs)
+    if (onlyArms)
+      'Arms'
+    else if (hasPush && hasPull && hasLegs)
       'Full body'
-    else if (hasPush && hasPull)
-      onlyArms ? 'Arms' : 'Upper'
+    else if (hasPush && hasPull && chestAndBack) ...[
+      'Chest & Back',
+      if (has(BodyRegion.arms)) 'Arms',
+    ] else if (hasPush && hasPull)
+      'Upper'
     else ...[
       if (hasPush) 'Push',
       if (hasPull) 'Pull',
