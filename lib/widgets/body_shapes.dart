@@ -114,10 +114,10 @@ const _frontMuscles = <MuscleGroup, List<_Shape>>{
   MuscleGroup.traps: [
     _Shape(_Kind.pair, [12.0, 62.0, 26.0, 66.0, 42.0, 72.0, 32.0, 80.0, 14.0, 72.0]),
   ],
-  MuscleGroup.chest: [
+  MuscleGroup.lowerChest: [
     _Shape(_Kind.pair, [3.0, 86.0, 22.0, 84.0, 40.0, 88.0, 42.0, 100.0, 34.0, 114.0, 16.0, 118.0, 3.0, 112.0]),
   ],
-  MuscleGroup.shoulders: [
+  MuscleGroup.sideDelts: [
     _Shape(_Kind.pair, [42.0, 74.0, 54.0, 72.0, 64.0, 80.0, 66.0, 96.0, 58.0, 108.0, 46.0, 104.0, 40.0, 88.0]),
   ],
   MuscleGroup.biceps: [
@@ -145,10 +145,10 @@ const _backMuscles = <MuscleGroup, List<_Shape>>{
   MuscleGroup.traps: [
     _Shape(_Kind.sym, [0.0, 60.0, 16.0, 62.0, 40.0, 74.0, 30.0, 90.0, 10.0, 118.0, 0.0, 132.0]),
   ],
-  MuscleGroup.shoulders: [
+  MuscleGroup.sideDelts: [
     _Shape(_Kind.pair, [42.0, 74.0, 54.0, 72.0, 64.0, 80.0, 66.0, 96.0, 58.0, 108.0, 46.0, 104.0, 40.0, 88.0]),
   ],
-  MuscleGroup.back: [
+  MuscleGroup.lats: [
     _Shape(_Kind.pair, [6.0, 112.0, 30.0, 94.0, 42.0, 104.0, 40.0, 132.0, 30.0, 156.0, 14.0, 166.0, 6.0, 150.0]),
   ],
   MuscleGroup.lowerBack: [

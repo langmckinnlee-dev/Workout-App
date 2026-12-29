@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'equipment.dart';
 import 'muscle_group.dart';
+import 'saved_muscles.dart';
 
 export 'equipment.dart';
 
@@ -116,7 +117,7 @@ class Exercise {
   /// Empty means none were chosen, so the app guesses from the name instead.
   final List<MuscleGroup> primary;
 
-  /// Muscles that help out (they get a smaller, muscle-specific share).
+  /// Muscles that help out (each set counts as half a set for them).
   final List<MuscleGroup> secondary;
 
   /// How hard the exercise felt, 1 (easy) to 10 (nothing left in the tank).
@@ -164,11 +165,13 @@ class Exercise {
   /// [index] is the exercise's position in its day. Workouts saved before
   /// exercises had ids use it as their id until the day is next saved.
   factory Exercise.fromMap(Map<String, dynamic> m, {int index = 0}) {
+    final name = m['name'] as String;
+    final muscles = parseSavedMuscles(name, m['primary'], m['secondary']);
     final e = Exercise(
-      m['name'] as String,
+      name,
       id: m['id'] as String? ?? 'old-$index',
-      primary: _parseMuscles(m['primary']),
-      secondary: _parseMuscles(m['secondary']),
+      primary: muscles.primary,
+      secondary: muscles.secondary,
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
       unilateral: m['unilateral'] as bool? ?? false,
       bodyweight: m['bodyweight'] as bool? ?? false,
@@ -193,13 +196,6 @@ class Exercise {
   static String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
       '${_random.nextInt(0x7fffffff).toRadixString(36)}';
-
-  /// Turns saved muscle names back into MuscleGroups (unknown names are skipped).
-  static List<MuscleGroup> _parseMuscles(Object? raw) => [
-        for (final name in (raw as List? ?? const []))
-          for (final m in MuscleGroup.values)
-            if (m.name == name) m,
-      ];
 }
 
 String formatWeight(double w) =>
@@ -215,6 +211,11 @@ String formatSeconds(int seconds) =>
 
 /// Strips the time so the same calendar day always gives the same map key.
 DateTime dayKey(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// Calendar days from [a] to [b]. Rounded, because a day is 23 or 25 hours long
+/// when the clocks change.
+int daysBetween(DateTime a, DateTime b) =>
+    (dayKey(b).difference(dayKey(a)).inHours / 24).round();
 
 /// "2026-12-14" -- used as the Firestore document id for a day.
 /// DateTime.parse() turns it back into a date.

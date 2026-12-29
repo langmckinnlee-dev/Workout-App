@@ -2,8 +2,8 @@ import 'muscle_group.dart';
 import 'workout.dart';
 
 /// A ready-made exercise and the muscles it works.
-///   primary   = the main muscles (full credit per set on the body diagram)
-///   secondary = helper muscles (half credit)
+///   primary   = the main muscles (each set counts as 1)
+///   secondary = helper muscles (each set counts as ½)
 class PresetExercise {
   const PresetExercise(
     this.name,
@@ -32,33 +32,40 @@ const _bodyweightNames = {'Push-Up', 'Chest Dip', 'Pull-Up', 'Chin-Up'};
 /// Keep presets of the same category together (the picker groups by category).
 const List<PresetExercise> kPresetExercises = [
   // ---- Chest ----
-  PresetExercise('Bench Press', 'Chest', [MuscleGroup.chest], [MuscleGroup.triceps]),
-  PresetExercise('Incline Bench Press', 'Chest', [MuscleGroup.chest], [MuscleGroup.shoulders, MuscleGroup.triceps]),
-  PresetExercise('Dumbbell Bench Press', 'Chest', [MuscleGroup.chest], [MuscleGroup.triceps]),
-  PresetExercise('Incline Dumbbell Press', 'Chest', [MuscleGroup.chest], [MuscleGroup.shoulders, MuscleGroup.triceps]),
-  PresetExercise('Dumbbell Fly', 'Chest', [MuscleGroup.chest]),
-  PresetExercise('Cable Crossover', 'Chest', [MuscleGroup.chest]),
-  PresetExercise('Push-Up', 'Chest', [MuscleGroup.chest], [MuscleGroup.triceps]),
-  PresetExercise('Chest Dip', 'Chest', [MuscleGroup.chest], [MuscleGroup.triceps]),
+  PresetExercise('Bench Press', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Incline Bench Press', 'Chest', [MuscleGroup.upperChest], [MuscleGroup.lowerChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Decline Bench Press', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Dumbbell Bench Press', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Incline Dumbbell Press', 'Chest', [MuscleGroup.upperChest], [MuscleGroup.lowerChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Machine Chest Press', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Dumbbell Fly', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest]),
+  PresetExercise('Incline Dumbbell Fly', 'Chest', [MuscleGroup.upperChest], [MuscleGroup.lowerChest]),
+  PresetExercise('Cable Crossover', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest]),
+  PresetExercise('Pec Deck', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest]),
+  PresetExercise('Push-Up', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise('Chest Dip', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.frontDelts, MuscleGroup.triceps]),
 
   // ---- Back ----
-  PresetExercise('Deadlift', 'Back', [MuscleGroup.hamstrings, MuscleGroup.glutes, MuscleGroup.lowerBack], [MuscleGroup.back, MuscleGroup.traps]),
-  PresetExercise('Pull-Up', 'Back', [MuscleGroup.back], [MuscleGroup.biceps]),
-  PresetExercise('Chin-Up', 'Back', [MuscleGroup.back, MuscleGroup.biceps]),
-  PresetExercise('Lat Pulldown', 'Back', [MuscleGroup.back], [MuscleGroup.biceps]),
-  PresetExercise('Barbell Row', 'Back', [MuscleGroup.back], [MuscleGroup.biceps, MuscleGroup.traps]),
-  PresetExercise('Dumbbell Row', 'Back', [MuscleGroup.back], [MuscleGroup.biceps]),
-  PresetExercise('Seated Cable Row', 'Back', [MuscleGroup.back], [MuscleGroup.biceps]),
+  PresetExercise('Deadlift', 'Back', [MuscleGroup.hamstrings, MuscleGroup.glutes, MuscleGroup.lowerBack], [MuscleGroup.quads, MuscleGroup.traps, MuscleGroup.upperBack, MuscleGroup.forearms]),
+  PresetExercise('Pull-Up', 'Back', [MuscleGroup.lats], [MuscleGroup.upperBack, MuscleGroup.biceps]),
+  PresetExercise('Chin-Up', 'Back', [MuscleGroup.lats, MuscleGroup.biceps], [MuscleGroup.upperBack]),
+  PresetExercise('Lat Pulldown', 'Back', [MuscleGroup.lats], [MuscleGroup.upperBack, MuscleGroup.biceps]),
+  PresetExercise('Straight-Arm Pulldown', 'Back', [MuscleGroup.lats]),
+  PresetExercise('Barbell Row', 'Back', [MuscleGroup.upperBack, MuscleGroup.lats], [MuscleGroup.biceps, MuscleGroup.rearDelts, MuscleGroup.lowerBack]),
+  PresetExercise('Dumbbell Row', 'Back', [MuscleGroup.lats, MuscleGroup.upperBack], [MuscleGroup.biceps, MuscleGroup.rearDelts]),
+  PresetExercise('Seated Cable Row', 'Back', [MuscleGroup.upperBack, MuscleGroup.lats], [MuscleGroup.biceps, MuscleGroup.rearDelts]),
+  PresetExercise('T-Bar Row', 'Back', [MuscleGroup.upperBack, MuscleGroup.lats], [MuscleGroup.biceps, MuscleGroup.rearDelts]),
+  PresetExercise('Shrug', 'Back', [MuscleGroup.traps], [MuscleGroup.forearms]),
   PresetExercise('Back Extension', 'Back', [MuscleGroup.lowerBack], [MuscleGroup.glutes, MuscleGroup.hamstrings]),
 
   // ---- Shoulders ----
-  PresetExercise('Overhead Press', 'Shoulders', [MuscleGroup.shoulders], [MuscleGroup.triceps]),
-  PresetExercise('Dumbbell Shoulder Press', 'Shoulders', [MuscleGroup.shoulders], [MuscleGroup.triceps]),
-  PresetExercise('Lateral Raise', 'Shoulders', [MuscleGroup.shoulders]),
-  PresetExercise('Front Raise', 'Shoulders', [MuscleGroup.shoulders]),
-  PresetExercise('Rear Delt Fly', 'Shoulders', [MuscleGroup.shoulders], [MuscleGroup.traps]),
-  PresetExercise('Face Pull', 'Shoulders', [MuscleGroup.shoulders], [MuscleGroup.traps]),
-  PresetExercise('Shrug', 'Shoulders', [MuscleGroup.traps], [MuscleGroup.forearms]),
+  PresetExercise('Overhead Press', 'Shoulders', [MuscleGroup.frontDelts], [MuscleGroup.sideDelts, MuscleGroup.triceps]),
+  PresetExercise('Dumbbell Shoulder Press', 'Shoulders', [MuscleGroup.frontDelts], [MuscleGroup.sideDelts, MuscleGroup.triceps]),
+  PresetExercise('Lateral Raise', 'Shoulders', [MuscleGroup.sideDelts]),
+  PresetExercise('Front Raise', 'Shoulders', [MuscleGroup.frontDelts]),
+  PresetExercise('Upright Row', 'Shoulders', [MuscleGroup.sideDelts], [MuscleGroup.traps, MuscleGroup.frontDelts]),
+  PresetExercise('Rear Delt Fly', 'Shoulders', [MuscleGroup.rearDelts], [MuscleGroup.upperBack]),
+  PresetExercise('Face Pull', 'Shoulders', [MuscleGroup.rearDelts], [MuscleGroup.upperBack, MuscleGroup.traps]),
 
   // ---- Arms ----
   PresetExercise('Barbell Curl', 'Arms', [MuscleGroup.biceps], [MuscleGroup.forearms]),
@@ -68,25 +75,32 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('Tricep Pushdown', 'Arms', [MuscleGroup.triceps]),
   PresetExercise('Skull Crusher', 'Arms', [MuscleGroup.triceps]),
   PresetExercise('Overhead Tricep Extension', 'Arms', [MuscleGroup.triceps]),
-  PresetExercise('Close-Grip Bench Press', 'Arms', [MuscleGroup.triceps], [MuscleGroup.chest]),
+  PresetExercise('Close-Grip Bench Press', 'Arms', [MuscleGroup.triceps], [MuscleGroup.lowerChest, MuscleGroup.frontDelts]),
   PresetExercise('Wrist Curl', 'Arms', [MuscleGroup.forearms]),
+  PresetExercise('Reverse Curl', 'Arms', [MuscleGroup.forearms], [MuscleGroup.biceps]),
 
   // ---- Legs ----
-  PresetExercise('Back Squat', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.hamstrings]),
-  PresetExercise('Front Squat', 'Legs', [MuscleGroup.quads], [MuscleGroup.glutes]),
-  PresetExercise('Leg Press', 'Legs', [MuscleGroup.quads], [MuscleGroup.glutes]),
-  PresetExercise('Lunge', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.hamstrings]),
+  PresetExercise('Back Squat', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.adductors, MuscleGroup.lowerBack]),
+  PresetExercise('Front Squat', 'Legs', [MuscleGroup.quads], [MuscleGroup.glutes, MuscleGroup.adductors]),
+  PresetExercise('Leg Press', 'Legs', [MuscleGroup.quads], [MuscleGroup.glutes, MuscleGroup.adductors]),
+  PresetExercise('Lunge', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.adductors, MuscleGroup.abductors]),
+  PresetExercise('Bulgarian Split Squat', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.adductors, MuscleGroup.abductors]),
   PresetExercise('Romanian Deadlift', 'Legs', [MuscleGroup.hamstrings, MuscleGroup.glutes], [MuscleGroup.lowerBack]),
+  PresetExercise('Sumo Deadlift', 'Legs', [MuscleGroup.glutes, MuscleGroup.adductors, MuscleGroup.quads], [MuscleGroup.hamstrings, MuscleGroup.lowerBack, MuscleGroup.traps]),
   PresetExercise('Leg Curl', 'Legs', [MuscleGroup.hamstrings]),
   PresetExercise('Leg Extension', 'Legs', [MuscleGroup.quads]),
   PresetExercise('Hip Thrust', 'Legs', [MuscleGroup.glutes], [MuscleGroup.hamstrings]),
+  PresetExercise('Hip Abduction', 'Legs', [MuscleGroup.abductors], [MuscleGroup.glutes]),
+  PresetExercise('Hip Adduction', 'Legs', [MuscleGroup.adductors]),
   PresetExercise('Standing Calf Raise', 'Legs', [MuscleGroup.calves]),
   PresetExercise('Seated Calf Raise', 'Legs', [MuscleGroup.calves]),
 
   // ---- Core ----
   PresetExercise('Crunch', 'Core', [MuscleGroup.abs]),
-  PresetExercise('Hanging Leg Raise', 'Core', [MuscleGroup.abs]),
-  PresetExercise('Plank', 'Core', [MuscleGroup.abs]),
-  PresetExercise('Russian Twist', 'Core', [MuscleGroup.abs]),
-  PresetExercise('Ab Wheel Rollout', 'Core', [MuscleGroup.abs]),
+  PresetExercise('Hanging Leg Raise', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
+  PresetExercise('Plank', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
+  PresetExercise('Side Plank', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
+  PresetExercise('Russian Twist', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
+  PresetExercise('Cable Wood Chop', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
+  PresetExercise('Ab Wheel Rollout', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
 ];

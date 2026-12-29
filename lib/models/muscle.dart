@@ -1,71 +1,21 @@
-import 'dart:math' as math;
-
+import 'muscle_target.dart';
 import 'muscle_group.dart';
 import 'workout.dart';
 
 export 'muscle_group.dart';
-
-/// Which muscles an exercise works. Primary muscles get the main share of
-/// credit, secondary muscles get a smaller, muscle-specific share.
-class MuscleTarget {
-  const MuscleTarget(this.primary, [this.secondary = const []]);
-
-  final List<MuscleGroup> primary;
-  final List<MuscleGroup> secondary;
-}
-
-class _Rule {
-  _Rule(List<String> keywords, List<MuscleGroup> primary,
-      [List<MuscleGroup> secondary = const []])
-      : target = MuscleTarget(primary, secondary),
-        pattern = RegExp(
-          r'\b(?:' + keywords.map(RegExp.escape).join('|') + r')(?:s|es)?\b',
-        );
-
-  final MuscleTarget target;
-  final RegExp pattern;
-}
-
-
-/// Exercise names are free text, so we guess the muscles from keywords in the
-/// name. The FIRST matching rule wins, so specific rules go before general ones
-/// (e.g. "leg curl" before "curl", "romanian deadlift" before "deadlift").
-/// To teach the app a new exercise, add a keyword here.
-final List<_Rule> _rules = [
-  _Rule(['leg curl', 'hamstring', 'nordic'], [MuscleGroup.hamstrings]),
-  _Rule(['wrist curl', 'forearm', 'farmer'], [MuscleGroup.forearms]),
-  _Rule(['tricep', 'skull crusher', 'pushdown', 'push down', 'close grip bench', 'jm press'], [MuscleGroup.triceps]),
-  _Rule(['bicep', 'curl'], [MuscleGroup.biceps], [MuscleGroup.forearms]),
-  _Rule(['crunch', 'sit up', 'situp', 'plank', 'leg raise', 'hanging raise', 'ab wheel', 'russian twist', 'woodchop', 'ab', 'core'], [MuscleGroup.abs]),
-  _Rule(['calf', 'calves'], [MuscleGroup.calves]),
-  _Rule(['back extension', 'hyperextension', 'good morning'], [MuscleGroup.lowerBack], [MuscleGroup.glutes, MuscleGroup.hamstrings]),
-  _Rule(['romanian', 'rdl', 'stiff leg'], [MuscleGroup.hamstrings, MuscleGroup.glutes], [MuscleGroup.lowerBack]),
-  _Rule(['deadlift'], [MuscleGroup.hamstrings, MuscleGroup.glutes, MuscleGroup.lowerBack], [MuscleGroup.back, MuscleGroup.traps, MuscleGroup.forearms]),
-  _Rule(['hip thrust', 'glute bridge', 'glute', 'kickback', 'hip abduction'], [MuscleGroup.glutes], [MuscleGroup.hamstrings]),
-  _Rule(['leg extension'], [MuscleGroup.quads]),
-  _Rule(['leg press', 'hack squat', 'sissy squat'], [MuscleGroup.quads], [MuscleGroup.glutes]),
-  _Rule(['squat', 'lunge', 'step up', 'bulgarian', 'goblet'], [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.hamstrings]),
-  _Rule(['shrug', 'trap'], [MuscleGroup.traps], [MuscleGroup.forearms]),
-  _Rule(['overhead press', 'shoulder press', 'military press', 'arnold', 'push press', 'ohp', 'lateral raise', 'side raise', 'front raise', 'upright row', 'rear delt', 'face pull', 'reverse fly', 'shoulder'], [MuscleGroup.shoulders], [MuscleGroup.triceps, MuscleGroup.traps]),
-  _Rule(['pull up', 'pullup', 'chin up', 'chinup', 'pulldown', 'pull down', 'lat', 'row', 'pullover', 't bar'], [MuscleGroup.back], [MuscleGroup.biceps, MuscleGroup.traps]),
-  _Rule(['bench', 'chest', 'push up', 'pushup', 'fly', 'flies', 'pec', 'pec deck', 'crossover', 'dip', 'press'], [MuscleGroup.chest], [MuscleGroup.shoulders, MuscleGroup.triceps]),
-];
-
-/// The muscles an exercise works, or null if the name isn't recognised.
-MuscleTarget? muscleTargetFor(String exerciseName) {
-  final name =
-      exerciseName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
-  for (final rule in _rules) {
-    if (rule.pattern.hasMatch(name)) return rule.target;
-  }
-  return null;
-}
+export 'muscle_target.dart';
 
 // ---- scoring knobs (tweak these) -------------------------------------------
 
-/// A muscle needs about this much "workload" to reach full red. This stops a
-/// single easy set from showing up bright red just because it's all you did.
-const double kFullRedScore = 10.0;
+/// Hard sets a week that give a muscle the brightest colour. Around 10 to 20 is
+/// a common target, and more than that adds little.
+const double kFullSetsWeek = 20;
+
+/// The same for a single day.
+const double kFullSetsDay = 8;
+
+/// A set counts as this much for the muscles that only help.
+const double kHelpingShare = 0.5;
 
 /// A very light set still counts for this much of a hard set.
 const double kMinEffort = 0.2;
@@ -75,61 +25,6 @@ const double kBodyweightEffort = 0.8;
 
 /// Going to failure (or missing a rep) multiplies the set's workload by this.
 const double kFailureBonus = 1.15;
-
-/// Compound lifts (squat, bench, row...) work more muscle and more total
-/// load than isolation lifts, so their workload is multiplied by this.
-const double kCompoundBonus = 1.25;
-
-const _isolationWords = [
-  'curl', 'extension', 'fly', 'flies', 'raise', 'pushdown', 'push down',
-  'kickback', 'shrug', 'calf', 'calves', 'crunch', 'pec deck', 'face pull',
-  'pullover', 'skull crusher', 'wrist', 'crossover',
-];
-
-const _compoundWords = [
-  'squat', 'deadlift', 'bench', 'press', 'row', 'pull up', 'pullup',
-  'chin up', 'chinup', 'pulldown', 'pull down', 'dip', 'lunge', 'thrust',
-  'clean', 'snatch', 'push up', 'pushup', 'step up', 'good morning',
-];
-
-/// Compound = works several muscles across more than one joint. We check the
-/// name first (isolation words win), then fall back to how many muscles the
-/// exercise targets, which also covers custom exercises with unusual names.
-bool _isCompound(Exercise e, MuscleTarget target) {
-  final name =
-      e.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
-  if (_isolationWords.any(name.contains)) return false;
-  if (_compoundWords.any(name.contains)) return true;
-  final muscles = {...target.primary, ...target.secondary};
-  return muscles.length >= 3;
-}
-
-/// How much of a primary's workload a helping muscle gets. Depends on the
-/// muscle: triceps help a lot on pressing, calves barely help on anything.
-double _secondaryShare(MuscleGroup m) {
-  switch (m) {
-    case MuscleGroup.triceps:
-    case MuscleGroup.biceps:
-    case MuscleGroup.glutes:
-      return 0.6;
-    case MuscleGroup.hamstrings:
-      return 0.5;
-    case MuscleGroup.shoulders:
-    case MuscleGroup.back:
-    case MuscleGroup.traps:
-    case MuscleGroup.lowerBack:
-      return 0.4;
-    case MuscleGroup.quads:
-      return 0.35;
-    case MuscleGroup.abs:
-    case MuscleGroup.forearms:
-      return 0.25;
-    case MuscleGroup.calves:
-      return 0.2;
-    default:
-      return 0.35;
-  }
-}
 
 /// Sets are only compared with others that share this key. Different equipment
 /// isn't comparable, and sets that include your body weight are kept apart from
@@ -191,15 +86,16 @@ double _repFactor(int reps) {
 double _exerciseMultiplier(Exercise e) =>
     0.52 + 0.06 * e.intensity.clamp(1, 10);
 
-/// Per-muscle "how hard was it worked" scores, plus primary / secondary set
-/// counts. The counts are only for the text details; the diagram colour comes
-/// purely from the workload scores.
+/// How much each muscle was worked over a period.
 class MuscleStats {
-  MuscleStats(this.primarySets, this.secondarySets, this.unmapped, this.scores,
-      [this.fullRed = kFullRedScore]);
-
-  /// Workload needed for full red in this view.
-  final double fullRed;
+  MuscleStats({
+    required this.primarySets,
+    required this.secondarySets,
+    required this.unmapped,
+    required this.scores,
+    required this.weeks,
+    required this.full,
+  });
 
   /// Sets where the muscle was a main target of the exercise.
   final Map<MuscleGroup, int> primarySets;
@@ -210,39 +106,39 @@ class MuscleStats {
   /// Exercise names we couldn't match to any muscle.
   final List<String> unmapped;
 
-  /// Workload per muscle (load x reps x intensity x failure x compound),
-  /// used for colour.
+  /// Hard sets a week for each muscle, used for colour. A set counts for less
+  /// if it was light or easy, and a bit more if it was taken to failure.
   final Map<MuscleGroup, double> scores;
+
+  /// How many weeks the sets are averaged over.
+  final double weeks;
+
+  /// Hard sets a week that give the brightest colour.
+  final double full;
 
   int primaryFor(MuscleGroup m) => primarySets[m] ?? 0;
   int secondaryFor(MuscleGroup m) => secondarySets[m] ?? 0;
   bool isWorked(MuscleGroup m) => primaryFor(m) + secondaryFor(m) > 0;
 
-  double _score(MuscleGroup m) => scores[m] ?? 0;
+  /// Sets a week, counting helping sets as half.
+  double setsPerWeek(MuscleGroup m) =>
+      (primaryFor(m) + secondaryFor(m) * kHelpingShare) / weeks;
 
-
-  
-  double get _maxScore =>
-      MuscleGroup.values.fold<double>(0, (a, m) => math.max(a, _score(m)));
-
-  /// 0 = not worked, otherwise 0.08 .. 1.0 relative to your most-worked muscle
-  /// (but never "full red" until a muscle has about [kFullRedScore] workload).
+  /// 0 = not worked, otherwise 0.04 .. 1.0 for the colour.
   double intensity(MuscleGroup m) {
-    final v = _score(m);
-    if (v <= 0) return 0;
-    final denom = math.max(_maxScore, fullRed);
-    return (v / denom).clamp(0.08, 1.0).toDouble();
+    final score = scores[m] ?? 0;
+    return score <= 0 ? 0 : (score / full).clamp(0.04, 1.0);
   }
 }
 
-/// [exercises] are the ones to colour (e.g. the last 7 days). [history] is
-/// everything you've ever logged, used to judge how heavy each set was
-/// compared to your own best. If omitted, [exercises] is used.
+/// [exercises] are the ones to count (e.g. the last 7 days), averaged over
+/// [weeks]. [history] is everything you've ever logged, used to judge how heavy
+/// each set was compared to your own best. If omitted, [exercises] is used.
 MuscleStats computeMuscleStats(
   Iterable<Exercise> exercises, {
   Iterable<Exercise>? history,
-  double divisor = 1,
-  double fullRed = kFullRedScore,
+  double weeks = 1,
+  double full = kFullSetsWeek,
 }) {
   final list = exercises.toList();
   final refs = _referenceMaxes(history ?? list);
@@ -256,55 +152,44 @@ MuscleStats computeMuscleStats(
     // Attempts without a finished rep are logged but aren't training volume.
     final sets = e.sets.where((s) => s.hasReps).toList();
     if (sets.isEmpty) continue;
-    // Muscles chosen from a preset (or picked by the user) win; older
-    // exercises without any fall back to guessing from the name.
-    final target = e.primary.isNotEmpty
-        ? MuscleTarget(e.primary, e.secondary)
-        : muscleTargetFor(e.name);
+    final target = targetOf(e);
     if (target == null) {
       unmapped.add(e.name);
       continue;
     }
 
-    final n = sets.length;
-    for (final m in target.primary) {
-      primary[m] = (primary[m] ?? 0) + n;
-    }
-    for (final m in target.secondary) {
-      secondary[m] = (secondary[m] ?? 0) + n;
-    }
-
-    // Workload for this exercise: each set = how heavy it was compared to
-    // your best, times a rep-range factor, plus a bonus for going to failure.
-    // Then the whole exercise is scaled by its intensity rating and whether
-    // it's a compound lift.
-    var workload = 0.0;
+    // Each set = how heavy it was compared to your best, times a rep-range
+    // factor, plus a bonus for going to failure. Then the whole exercise is
+    // scaled by its intensity rating.
+    var hardSets = 0.0;
     for (final s in sets) {
       final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
-      workload +=
+      hardSets +=
           _loadEffort(s, refs[_key(e, s)]) * _repFactor(s.reps) * bonus;
     }
-    workload *= _exerciseMultiplier(e);
-    if (_isCompound(e, target)) workload *= kCompoundBonus;
+    hardSets *= _exerciseMultiplier(e);
 
-    // Several primary muscles share the credit, so a compound lift isn't
-    // counted triple, but it isn't halved either.
-    if (target.primary.isNotEmpty) {
-      final share = 1 / math.sqrt(target.primary.length);
-      for (final m in target.primary) {
-        scores[m] = (scores[m] ?? 0) + workload * share;
-      }
+    for (final m in target.primary) {
+      primary[m] = (primary[m] ?? 0) + sets.length;
+      scores[m] = (scores[m] ?? 0) + hardSets / weeks;
     }
-    // Helpers get a muscle-specific share; a long helper list is scaled down
-    // so it doesn't light up the whole body.
-    final scale =
-        target.secondary.length <= 2 ? 1.0 : 2.0 / target.secondary.length;
     for (final m in target.secondary) {
-      scores[m] = (scores[m] ?? 0) + workload * _secondaryShare(m) * scale;
+      secondary[m] = (secondary[m] ?? 0) + sets.length;
+      scores[m] = (scores[m] ?? 0) + hardSets * kHelpingShare / weeks;
     }
   }
-    // Colour = average workload per day over the selected period.
-  final d = divisor < 1 ? 1.0 : divisor;
-  final perDay = scores.map((m, v) => MapEntry(m, v / d));
-    return MuscleStats(primary, secondary, unmapped.toList(), perDay, fullRed);
+  return MuscleStats(
+    primarySets: primary,
+    secondarySets: secondary,
+    unmapped: unmapped.toList(),
+    scores: scores,
+    weeks: weeks,
+    full: full,
+  );
 }
+
+/// The muscles [e] works. Muscles chosen from a preset (or picked by the user)
+/// win; older exercises without any fall back to guessing from the name.
+MuscleTarget? targetOf(Exercise e) => e.primary.isNotEmpty
+    ? MuscleTarget(e.primary, e.secondary)
+    : muscleTargetFor(e.name);

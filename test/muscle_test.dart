@@ -1,5 +1,6 @@
 import 'package:flutter_application_1/models/exercise_library.dart';
 import 'package:flutter_application_1/models/muscle.dart';
+import 'package:flutter_application_1/models/saved_muscles.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,7 +11,7 @@ Exercise _chestLift(
 }) =>
     Exercise(
       'Bench Press',
-      primary: [MuscleGroup.chest],
+      primary: [MuscleGroup.lowerChest],
       secondary: [MuscleGroup.triceps],
       intensity: intensity,
     )..sets.addAll([
@@ -18,7 +19,7 @@ Exercise _chestLift(
           SetEntry(weight: w, reps: r, outcome: outcome),
       ]);
 
-double _chest(MuscleStats stats) => stats.scores[MuscleGroup.chest] ?? 0;
+double _chest(MuscleStats stats) => stats.scores[MuscleGroup.lowerChest] ?? 0;
 
 void main() {
   group('guessing muscles from the name', () {
@@ -29,6 +30,26 @@ void main() {
           isNot(contains(MuscleGroup.lowerBack)));
       expect(muscleTargetFor('Deadlift')!.primary,
           contains(MuscleGroup.lowerBack));
+    });
+
+    test('tells the parts of a muscle apart', () {
+      for (final (name, muscle) in [
+        ('Smith Machine Incline Press', MuscleGroup.upperChest),
+        ('Smith Machine Press', MuscleGroup.lowerChest),
+        ('Cable Lateral Raises', MuscleGroup.sideDelts),
+        ('Reverse Flies', MuscleGroup.rearDelts),
+        ('Machine Shoulder Press', MuscleGroup.frontDelts),
+        ('Wide Grip Pulldown', MuscleGroup.lats),
+        ('Chest Supported Row', MuscleGroup.upperBack),
+        ('Side Lying Leg Raise', MuscleGroup.abductors),
+        ('Copenhagen Plank', MuscleGroup.adductors),
+        ('Side Plank Dips', MuscleGroup.obliques),
+        ('Weighted Sit-Ups', MuscleGroup.abs),
+        ('Bench Dips', MuscleGroup.triceps),
+        ('Leg Press Calf Raise', MuscleGroup.calves),
+      ]) {
+        expect(muscleTargetFor(name)!.primary.first, muscle, reason: name);
+      }
     });
 
     test('an unknown name is reported instead of scored', () {
@@ -70,11 +91,11 @@ void main() {
     test('logging weighted pull-ups does not wipe out bodyweight ones', () {
       double back(double added, double? bodyWeight) {
         Exercise pullUp(double w) => Exercise('Pull-Up',
-            primary: [MuscleGroup.back])
+            primary: [MuscleGroup.lats])
           ..sets.add(SetEntry(weight: w, reps: 10, bodyWeight: bodyWeight));
         final stats = computeMuscleStats([pullUp(0)],
             history: [pullUp(0), pullUp(added)]);
-        return stats.scores[MuscleGroup.back]!;
+        return stats.scores[MuscleGroup.lats]!;
       }
 
       // Without a known body weight there's nothing to compare.
@@ -99,19 +120,21 @@ void main() {
     test('a failed attempt is not a set or a new best', () {
       final attempt = _chestLift([(300, 0)], outcome: SetOutcome.missed);
       final alone = computeMuscleStats([attempt]);
-      expect(alone.isWorked(MuscleGroup.chest), isFalse);
+      expect(alone.isWorked(MuscleGroup.lowerChest), isFalse);
 
       final normal = _chestLift([(200, 10)]);
       expect(_chest(computeMuscleStats([normal], history: [normal, attempt])),
           _chest(computeMuscleStats([normal])));
     });
 
-    test('helping muscles get less than the main muscle', () {
+    test('a set counts as half for helping muscles', () {
       final stats = computeMuscleStats([
-        _chestLift([(200, 10)]),
-      ]);
-      expect(stats.scores[MuscleGroup.triceps], greaterThan(0));
-      expect(stats.scores[MuscleGroup.triceps], lessThan(_chest(stats)));
+        _chestLift([(200, 10), (200, 10), (200, 10)]),
+      ], weeks: 2);
+      expect(stats.scores[MuscleGroup.triceps],
+          closeTo(_chest(stats) / 2, 1e-9));
+      expect(stats.setsPerWeek(MuscleGroup.lowerChest), 1.5);
+      expect(stats.setsPerWeek(MuscleGroup.triceps), 0.75);
     });
 
     test('a typo in the history does not make normal sets look light', () {
@@ -124,12 +147,12 @@ void main() {
           _chest(computeMuscleStats(today, history: [normal])));
     });
 
-    test('is averaged over the days in the period', () {
+    test('is averaged over the weeks in the period', () {
       final e = [
         _chestLift([(200, 10)]),
       ];
-      expect(_chest(computeMuscleStats(e, divisor: 7)),
-          closeTo(_chest(computeMuscleStats(e)) / 7, 1e-9));
+      expect(_chest(computeMuscleStats(e, weeks: 4)),
+          closeTo(_chest(computeMuscleStats(e)) / 4, 1e-9));
     });
 
     test('an exercise with no sets counts for nothing', () {
@@ -143,15 +166,61 @@ void main() {
         _chestLift([(200, 10)]),
       ]);
       final lots = computeMuscleStats([
-        _chestLift(List.filled(20, (200.0, 10))),
+        _chestLift(List.filled(25, (200.0, 10))),
       ]);
-      expect(one.intensity(MuscleGroup.chest), inExclusiveRange(0, 0.5));
-      expect(lots.intensity(MuscleGroup.chest), 1);
+      expect(one.intensity(MuscleGroup.lowerChest), inExclusiveRange(0, 0.5));
+      expect(lots.intensity(MuscleGroup.lowerChest), 1);
     });
 
     test('an untrained muscle has no colour', () {
-      expect(computeMuscleStats([]).intensity(MuscleGroup.chest), 0);
+      expect(computeMuscleStats([]).intensity(MuscleGroup.lowerChest), 0);
     });
+  });
+
+  group('muscles saved by older versions', () {
+    MuscleTarget load(String name, List<String> main,
+            [List<String> helping = const []]) =>
+        parseSavedMuscles(name, main, helping);
+
+    test('a preset gets its current muscles', () {
+      final target = load('Lateral Raise', ['shoulders']);
+      expect(target.primary, [MuscleGroup.sideDelts]);
+    });
+
+    test('a custom exercise is narrowed down by its name', () {
+      final target = load('Smith Incline Press', ['chest'], ['shoulders']);
+      expect(target.primary, [MuscleGroup.upperChest]);
+      expect(target.secondary,
+          unorderedEquals([MuscleGroup.lowerChest, MuscleGroup.frontDelts]));
+    });
+
+    test('a name that says nothing counts every part', () {
+      final target = load('My Lift', ['back', 'biceps']);
+      expect(target.primary,
+          [MuscleGroup.lats, MuscleGroup.upperBack, MuscleGroup.biceps]);
+    });
+
+    test('muscles that still exist are kept as chosen', () {
+      final target = load('Back Squat', ['hamstrings'], ['calves']);
+      expect(target.primary, [MuscleGroup.hamstrings]);
+      expect(target.secondary, [MuscleGroup.calves]);
+    });
+
+    test('names it does not know are skipped', () {
+      expect(load('My Lift', ['wings', 'quads']).primary, [MuscleGroup.quads]);
+    });
+  });
+
+  test('every muscle has a preset that targets it', () {
+    final covered = {for (final p in kPresetExercises) ...p.primary};
+    expect(covered, containsAll(MuscleGroup.values));
+  });
+
+  test('no preset lists a muscle twice', () {
+    for (final p in kPresetExercises) {
+      final all = [...p.primary, ...p.secondary];
+      expect(all.toSet(), hasLength(all.length), reason: p.name);
+    }
   });
 
   test('every preset has a unique name and a main muscle', () {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -122,6 +123,9 @@ class AppStore extends ChangeNotifier {
   /// The exercise list for a day (created empty if there isn't one yet).
   List<Exercise> exercisesFor(DateTime day) =>
       _workouts.putIfAbsent(dayKey(day), () => []);
+
+  /// Every logged day and its exercises.
+  Map<DateTime, List<Exercise>> get workouts => UnmodifiableMapView(_workouts);
 
   bool hasWorkout(DateTime day) =>
       (_workouts[dayKey(day)] ?? const []).isNotEmpty;

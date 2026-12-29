@@ -117,7 +117,8 @@ void main() {
         'name': 'Bench',
         'primary': ['chest', 'not a muscle'],
       });
-      expect(e.primary, [MuscleGroup.chest]);
+      expect(e.primary, [MuscleGroup.lowerChest]);
+      expect(e.secondary, [MuscleGroup.upperChest]);
     });
   });
 

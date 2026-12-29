@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import '../models/exercise_library.dart';
 import '../models/muscle.dart';
+import '../models/saved_muscles.dart';
 import '../models/workout.dart';
 import '../theme.dart';
 import 'confirm_dialog.dart';
@@ -20,11 +21,6 @@ Future<Exercise?> showAddExerciseSheet(BuildContext context) {
     builder: (_) => const _AddExerciseSheet(),
   );
 }
-
-List<MuscleGroup> _toMuscles(dynamic names) => [
-      for (final n in (names as List? ?? const []))
-        MuscleGroup.values.byName(n as String)
-    ];
 
 class _AddExerciseSheet extends StatefulWidget {
   const _AddExerciseSheet();
@@ -71,20 +67,16 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       if (key.isEmpty || presetNames.contains(key)) continue;
       if (_store.hiddenExercises.contains(key)) continue; // removed by user
 
-      // Old exercises without saved muscles: use the name-based guess.
-      final guess = e.primary.isEmpty ? muscleTargetFor(name) : null;
       final edit = _store.exerciseEdits[key];
+      final shownName = edit?['name'] as String? ?? name;
+      final target = edit != null
+          ? parseSavedMuscles(shownName, edit['primary'], edit['secondary'])
+          : targetOf(e);
       final candidate = PresetExercise(
-        edit != null ? edit['name'] as String : name,
+        shownName,
         'Your exercises',
-        edit != null
-            ? _toMuscles(edit['primary'])
-            : (e.primary.isNotEmpty ? e.primary : (guess?.primary ?? const [])),
-        edit != null
-            ? _toMuscles(edit['secondary'])
-            : (e.primary.isNotEmpty
-                ? e.secondary
-                : (guess?.secondary ?? const [])),
+        target?.primary ?? const [],
+        target?.secondary ?? const [],
       );
       final existing = mine[key];
       // Prefer a copy that has muscles.
@@ -507,12 +499,17 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           'Tap a muscle once for primary, twice for secondary.',
           style: TextStyle(color: kMuted),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [for (final m in MuscleGroup.values) _muscleChip(m)],
-        ),
+        for (final region in BodyRegion.values) ...[
+          const SizedBox(height: 12),
+          Text(region.label,
+              style: const TextStyle(
+                  color: kMuted, fontSize: 13, fontWeight: FontWeight.w700)),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [for (final m in region.muscles) _muscleChip(m)],
+          ),
+        ],
         const SizedBox(height: 16),
         _muscleKey(),
         const SizedBox(height: 24),

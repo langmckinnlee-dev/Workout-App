@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
@@ -10,7 +12,18 @@ import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
 import 'workout_page.dart';
 
-enum _Period { today, week, all }
+/// How far back the body map looks. [days] is null for everything.
+enum _Period {
+  today('Today', 1),
+  week('7 days', 7),
+  month('30 days', 30),
+  all('All time', null);
+
+  const _Period(this.label, this.days);
+
+  final String label;
+  final int? days;
+}
 
 /// The Home tab.
 class StatsPage extends StatefulWidget {
@@ -210,30 +223,12 @@ class _StatsPageState extends State<StatsPage> {
 
   Widget _muscles(AppStore store, DateTime today) {
     final everything = store.exercisesBetween(DateTime(2000), DateTime(2100));
-
-    // Which logged exercises count toward the muscle diagram.
-    final exercises = switch (_period) {
-      _Period.today => store.exercisesBetween(today, today),
-      _Period.week => store.exercisesBetween(
-          today.subtract(const Duration(days: 6)), today),
-      _Period.all => everything,
-    };
-
-    // Colour is the average workload per day: today / 1, week / 7,
-    // all time / number of days you've logged a workout.
-    final divisor = switch (_period) {
-      _Period.today => 1.0,
-      _Period.week => 7.0,
-      _Period.all => store.daysLogged < 1 ? 1.0 : store.daysLogged.toDouble(),
-    };
-
-    // Workload (per-day average) that counts as "full red" in each view.
-    // Week and all-time are lower because rest days pull the average down.
-    final fullRed = switch (_period) {
-      _Period.today => 10.0,
-      _Period.week => 4.0,
-      _Period.all => 3.0,
-    };
+    final past = store.workoutDays();
+    final sinceFirst =
+        past.isEmpty ? 1 : daysBetween(past.last, today) + 1;
+    // Averaged per week, without counting time from before the first workout.
+    final days = math.min(_period.days ?? sinceFirst, sinceFirst);
+    final isToday = _period == _Period.today;
 
     return Panel(
       child: Column(
@@ -243,31 +238,22 @@ class _StatsPageState extends State<StatsPage> {
           const SizedBox(height: 14),
           SegmentedButton<_Period>(
             showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _Period.today, label: Text('Today')),
-              ButtonSegment(value: _Period.week, label: Text('7 days')),
-              ButtonSegment(value: _Period.all, label: Text('All time')),
+            segments: [
+              for (final p in _Period.values)
+                ButtonSegment(value: p, label: Text(p.label)),
             ],
             selected: {_period},
             onSelectionChanged: (s) => setState(() => _period = s.first),
           ),
-          if (_period == _Period.all)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text(
-                'Average per workout day, so colours show your usual '
-                "training and don't build up over time.",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: kMuted),
-              ),
-            ),
           const SizedBox(height: 20),
           MuscleDiagram(
             stats: computeMuscleStats(
-              exercises,
+              store.exercisesBetween(
+                  DateTime(today.year, today.month, today.day - days + 1),
+                  today),
               history: everything,
-              divisor: divisor,
-              fullRed: fullRed,
+              weeks: math.max(1, days / 7),
+              full: isToday ? kFullSetsDay : kFullSetsWeek,
             ),
           ),
         ],
