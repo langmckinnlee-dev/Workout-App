@@ -12,6 +12,25 @@ import '../widgets/workout_timer_bar.dart';
 import '../theme.dart';
 
 
+/// Lets the user pick an exercise and adds it to the workout on [date]. False
+/// if they closed the picker instead.
+Future<bool> addExerciseTo(BuildContext context, DateTime date) async {
+  final store = AppStore.instance;
+  final exercise = await showAddExerciseSheet(context);
+  if (exercise == null) return false;
+  // Start with the same setup as last time.
+  final last = store.lastLogged(exercise.name);
+  if (last != null) {
+    exercise.equipment = last.equipment;
+    exercise.customEquipment = last.customEquipment;
+    exercise.distanceUnit = last.distanceUnit;
+    exercise.bodyweight = exercise.bodyweight || last.bodyweight;
+  }
+  store.exercisesFor(date).add(exercise);
+  store.saveDay(date);
+  return true;
+}
+
 /// The workout for one specific day. Pass in the date you want to view.
 class WorkoutPage extends StatefulWidget {
   const WorkoutPage({super.key, required this.date});
@@ -37,23 +56,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void initState() {
     super.initState();
     _timed = _isToday;
-  }
-
-  Future<void> _addExercise() async {
-    final exercise = await showAddExerciseSheet(context);
-    if (!mounted) return;
-    if (exercise != null) {
-      // Start with the same setup as last time.
-      final last = _store.lastLogged(exercise.name);
-      if (last != null) {
-        exercise.equipment = last.equipment;
-        exercise.customEquipment = last.customEquipment;
-        exercise.distanceUnit = last.distanceUnit;
-        exercise.bodyweight = exercise.bodyweight || last.bodyweight;
-      }
-      _exercises.add(exercise);
-      _store.saveDay(widget.date);
-    }
   }
 
   /// Stops timing the cardio, then asks how far it was. Skipping that is fine,
@@ -160,7 +162,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
             ],
           )),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: _addExercise,
+            onPressed: () => addExerciseTo(context, widget.date),
             icon: const Icon(Icons.add),
             label: const Text('Exercise'),
           ),

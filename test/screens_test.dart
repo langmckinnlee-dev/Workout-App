@@ -72,6 +72,39 @@ void main() {
     expect(find.text('Your muscles'), findsOneWidget);
   });
 
+  testWidgets('the plus button adds an exercise from any tab', (tester) async {
+    await open(tester, const HomeShell());
+    await tester.tap(find.text('Water'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Custom exercise'), findsOneWidget);
+
+    // Closing it stays on the same tab and adds nothing.
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a glass'), findsOneWidget);
+    expect(store.exercisesFor(today), isEmpty);
+
+    // Picking one opens today's workout with it.
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bench Press'));
+    await tester.pumpAndSettle();
+    expect(find.text("Today's workout"), findsOneWidget);
+    expect(store.exercisesFor(today).single.name, 'Bench Press');
+  });
+
+  testWidgets('the plus button waits until the workouts have loaded',
+      (tester) async {
+    await open(tester, const HomeShell());
+    store.loaded = false;
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Custom exercise'), findsNothing);
+    expect(find.textContaining('Still loading'), findsOneWidget);
+  });
+
   testWidgets('a workout shows which muscles an exercise works',
       (tester) async {
     logBench();
