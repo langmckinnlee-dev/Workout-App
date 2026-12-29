@@ -80,6 +80,12 @@
     @media (prefers-reduced-motion: reduce) {
       #splash .bar::after { animation: none; }
     }
+
+    /* With screen reader support on, each Slider puts a blank layer over the
+       whole page. It caught the taps on text boxes, so no keyboard opened. */
+    flt-semantics:empty:not([role])[style*="pointer-events: auto"] {
+      pointer-events: none !important;
+    }
   </style>
 </head>
 <body>
