@@ -56,6 +56,8 @@ void main() {
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     expect(find.text('lifted this month'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Bench Press · 135 lb × 10'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();

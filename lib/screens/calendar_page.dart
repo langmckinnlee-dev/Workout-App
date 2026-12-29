@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
 import '../models/workout.dart';
+import '../models/workout_summary.dart';
 import '../theme.dart';
 import '../widgets/ui.dart';
 import 'workout_page.dart';
@@ -185,6 +186,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   Widget _workoutRow(AppStore store, DateTime day) {
     final exercises = store.exercisesFor(day);
+    final topSet = topCompoundSet(exercises);
     return Panel(
       padding: const EdgeInsets.all(14),
       onTap: () => _openDay(day),
@@ -209,12 +211,15 @@ class _CalendarPageState extends State<CalendarPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  exercises.map((e) => e.name).join(', '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  workoutType(exercises),
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600),
+                      fontSize: 18, fontWeight: FontWeight.w800),
                 ),
+                if (topSet != null)
+                  Text(
+                    topSet,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   '${shortDate(day)} · ${formatNumber(store.volumeFor(day))} lb',

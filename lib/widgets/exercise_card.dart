@@ -335,13 +335,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
         style: const TextStyle(color: kMuted, fontSize: 13),
       );
 
-  /// "135 lb", or for bodyweight exercises "BW + 25 lb".
-  String _loadText(double weight) {
-    final lb = '${formatWeight(weight)} lb';
-    if (!exercise.bodyweight) return lb;
-    return weight == 0 ? 'BW' : 'BW + $lb';
-  }
-
   /// One line of a set, e.g. "135 lb × 8", after the side name if there is one.
   Widget _setLine(String side, double weight, int reps) => Row(
         children: [
@@ -349,7 +342,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           Expanded(
             child: Text.rich(
               TextSpan(
-                text: _loadText(weight),
+                text: exercise.loadText(weight),
                 children: [
                   const TextSpan(text: ' × ', style: TextStyle(color: kMuted)),
                   TextSpan(text: '$reps'),
@@ -533,7 +526,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 Text(
                   'Personal best'
                   '${equipment == null ? '' : ' ($equipment)'}'
-                  ': ${_loadText(best.weight)} × ${best.reps}',
+                  ': ${exercise.loadText(best.weight)} × ${best.reps}',
                   style: const TextStyle(color: kMuted, fontSize: 13),
                 ),
             ],

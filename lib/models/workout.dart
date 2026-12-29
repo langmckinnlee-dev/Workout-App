@@ -146,6 +146,14 @@ class Exercise {
 
   final List<SetEntry> sets = [];
 
+  /// A weight as shown in a set, e.g. "135 lb", or "BW + 45 lb" for bodyweight
+  /// exercises.
+  String loadText(double weight) {
+    final lb = '${formatWeight(weight)} lb';
+    if (!bodyweight) return lb;
+    return weight == 0 ? 'BW' : 'BW + $lb';
+  }
+
   /// "Volume" = load x reps, summed over every set (and both sides).
   double get volume => sets.fold<double>(0, (sum, s) => sum + s.volume);
 
