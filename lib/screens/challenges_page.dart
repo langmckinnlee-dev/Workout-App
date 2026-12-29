@@ -105,7 +105,8 @@ class ChallengesPage extends StatelessWidget {
       context,
       title: 'Stop sharing?',
       message: "Friends won't see your workouts anymore. All your friends are "
-          'removed and your challenges end. Your own workouts stay.',
+          'removed, and so are your scores against them. Your own workouts '
+          'stay.',
       action: 'Stop sharing',
     );
     if (ok && context.mounted) {
@@ -143,25 +144,25 @@ class ChallengesPage extends StatelessWidget {
     }
   }
 
-  Future<void> _end(BuildContext context, Duel duel) async {
+  Future<void> _giveUp(BuildContext context, Duel duel) async {
     final store = FriendsStore.instance;
-    // Saying no to a new challenge loses nothing, so it isn't asked twice.
-    final ok = !duel.hasStarted ||
-        await confirmDelete(
-          context,
-          title: 'End this challenge?',
-          item: DeleteItem(
-            icon: Icons.emoji_events,
-            color: kOrange,
-            name: 'You vs ${duel.nameOf(duel.otherThan(store.uid))}',
-            details: 'Week ${duel.round}',
-          ),
-          message: 'It ends for both of you, and the wins are deleted. You '
-              'stay friends.',
-          action: 'End',
-        );
+    final name = duel.nameOf(duel.otherThan(store.uid));
+    final ok = await confirmDelete(
+      context,
+      title: 'Give up this week?',
+      item: DeleteItem(
+        icon: Icons.flag,
+        color: kOrange,
+        name: '$name wins the week',
+        details: duel.goal!.title,
+      ),
+      message: 'This can\'t be undone. Your running score with $name stays, and '
+          'they can spin for the next week.',
+      action: 'Give up',
+      icon: Icons.flag_outlined,
+    );
     if (ok && context.mounted) {
-      await doWithFriends(context, () => store.endDuel(duel));
+      await doWithFriends(context, () => store.giveUp(duel));
     }
   }
 
@@ -196,7 +197,9 @@ class ChallengesPage extends StatelessWidget {
               duel: d,
               me: store.uid,
               onSpin: () => _spin(context, d),
-              onEnd: () => _end(context, d),
+              onGiveUp: () => _giveUp(context, d),
+              onCancel: () =>
+                  doWithFriends(context, () => store.cancelDuel(d)),
             ),
             gap,
           ],
@@ -283,7 +286,8 @@ class ChallengesPage extends StatelessWidget {
               child: Text(
                 '${noFriends ? 'Add a friend below, then challenge them.' : 'Challenge a friend below.'} '
                 'They spin a wheel that picks one goal for the week. Reach it '
-                'and beat them to win. Then you spin for the next week.',
+                'and beat them to win. Then you spin for the next week, and the '
+                'app keeps score for as long as you are friends.',
                 style: const TextStyle(fontSize: 16, height: 1.4),
               ),
             ),

@@ -28,6 +28,7 @@ void main() {
     int startedAgo = 2,
     Map<String, double> scores = const {},
     Map<String, int> wins = const {},
+    String? gaveUp,
   }) =>
       Duel(
         id: 'me_sam',
@@ -42,6 +43,7 @@ void main() {
         until: ago(startedAgo - 7),
         scores: scores,
         wins: wins,
+        gaveUp: gaveUp,
       );
   const invited = Duel(
     id: 'me_sam',
@@ -108,6 +110,15 @@ void main() {
       expect(winner(11, 11), isNull);
     });
 
+    test('is the one who did not give up, whatever the score', () {
+      final d = duel(WeeklyGoal.legs,
+          scores: {'me': 50}, wins: {'me': 1}, gaveUp: 'me');
+      expect(d.winner, 'sam');
+      expect(d.isOver(today), isTrue); // before the seven days are up
+      expect(d.winsOf('me', withThisWeek: true), 1);
+      expect(d.winsOf('sam', withThisWeek: true), 1);
+    });
+
     test('gets the week once it is over', () {
       final d = duel(WeeklyGoal.legs,
           startedAgo: 7, scores: {'me': 12}, wins: {'me': 1, 'sam': 2});
@@ -126,8 +137,21 @@ void main() {
     expect(invited.isOver(today), isFalse);
   });
 
+  test('if someone never spins, the other can after three days', () {
+    bool turn(int startedAgo) =>
+        duel(WeeklyGoal.legs, spinner: 'sam', startedAgo: startedAgo)
+            .isTurnOf('me', today);
+    expect(turn(7), isFalse);
+    expect(turn(9), isFalse);
+    expect(turn(10), isTrue);
+    expect(invited.isTurnOf('sam', today), isFalse); // not for a new one
+  });
+
   test('a challenge survives being saved, and a broken one is skipped', () {
-    for (final d in [invited, duel(WeeklyGoal.core, scores: {'me': 2.5})]) {
+    for (final d in [
+      invited,
+      duel(WeeklyGoal.core, scores: {'me': 2.5}, gaveUp: 'sam'),
+    ]) {
       expect(Duel.fromMap(d.id, d.toMap())!.toMap(), d.toMap());
     }
     final map = duel(WeeklyGoal.core).toMap();
@@ -236,7 +260,7 @@ void main() {
       expect(find.text('8 sets'), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
       expect(find.text('4 days left'), findsOneWidget);
-      expect(find.text('Week 3 · Wins: 0 – 2'), findsOneWidget);
+      expect(find.text('0 – 2'), findsOneWidget);
       expect(find.textContaining('Spin'), findsNothing);
       expect(find.text('ABCD-2345'), findsOneWidget);
     });
@@ -253,12 +277,14 @@ void main() {
       show('me');
       await open(tester, const ChallengesPage());
       expect(find.text('You won the week!'), findsOneWidget);
-      expect(find.text('Week 3 · Wins: 1 – 0'), findsOneWidget);
+      expect(find.text('1 – 0'), findsOneWidget);
+      expect(find.text('Give up this week'), findsNothing); // it's over
       expect(find.text('Spin for the next week'), findsOneWidget);
       expect(store.waitingCount, 1);
       show('sam');
       await tester.pumpAndSettle();
-      expect(find.text('Sam spins for the next week.'), findsOneWidget);
+      expect(find.textContaining('Sam spins for the next week.'),
+          findsOneWidget);
       expect(find.text('Spin for the next week'), findsNothing);
     });
 
@@ -274,16 +300,39 @@ void main() {
       expect(find.byType(GoalWheel), findsOneWidget);
     });
 
-    testWidgets('ending a challenge asks first', (tester) async {
+    testWidgets('giving up asks first, and cannot delete the score',
+        (tester) async {
       store.show(
           name: 'Alex', code: 'ABCD2345', duels: [duel(WeeklyGoal.legs)]);
       await open(tester, const ChallengesPage());
-      await tester.tap(find.byTooltip('End challenge'));
+      expect(find.byTooltip('Take back challenge'), findsNothing);
+      await tester.tap(find.text('Give up this week'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('ends for both of you'), findsOneWidget);
+      expect(find.text('Sam wins the week'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Leg Day'), findsOneWidget);
+    });
+
+    testWidgets('says who gave up, and the other one spins', (tester) async {
+      void show(String gaveUp, String spinner) => store.show(
+            name: 'Alex',
+            code: 'ABCD2345',
+            duels: [
+              duel(WeeklyGoal.legs, gaveUp: gaveUp, spinner: spinner,
+                  scores: {'me': 3, 'sam': 9}, wins: {'me': 4, 'sam': 2}),
+            ],
+          );
+      show('sam', 'me');
+      await open(tester, const ChallengesPage());
+      expect(find.text('Sam gave up. You won the week!'), findsOneWidget);
+      expect(find.text('5 – 2'), findsOneWidget);
+      expect(find.text('Spin for the next week'), findsOneWidget);
+      show('me', 'sam');
+      await tester.pumpAndSettle();
+      expect(find.text('You gave up. Sam won the week'), findsOneWidget);
+      expect(find.text('4 – 3'), findsOneWidget);
+      expect(find.text('Spin for the next week'), findsNothing);
     });
 
     testWidgets('the wheel turns to the saved goal, once', (tester) async {

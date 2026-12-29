@@ -18,7 +18,8 @@ with Flutter and Firebase.
 - Cardio by time and distance
 - Friends, added by code, who can see each other's last 30 days of workouts
 - Weekly one-on-one challenges: the challenged friend spins a wheel that picks
-  the goal, and the best score that reaches it wins the week
+  the goal, and the best score that reaches it wins the week. Giving up hands
+  the week to the other, and the running score stays while they are friends
 - Google sign-in, with data synced through Firestore
 - Copy your data or delete your account in Settings
 

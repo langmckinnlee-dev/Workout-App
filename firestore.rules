@@ -68,7 +68,8 @@ service cloud.firestore {
       allow delete: if request.auth != null && me() in resource.data.people;
     }
 
-    // A weekly contest between two friends, named after both like a friendship.
+    // Weekly contests between two friends, named after both like a friendship.
+    // Once it has started, it stays for as long as they are friends.
     match /duels/{id} {
       function other(people) {
         return people[0] == me() ? people[1] : people[0];
@@ -84,19 +85,25 @@ service cloud.firestore {
           && d.names.keys().hasOnly(d.people) && isName(d.names[me()])
           && d.scores == {} && d.wins == {};
       }
-      // 1 if this person won the week in the saved duel, or else 0.
+      // 1 if this person won the week in the saved duel, or else 0. Giving up
+      // hands it to the other one.
       function won(old, uid) {
+        return 'gaveUp' in old ? (old.gaveUp == uid ? 0 : 1) : hadBestScore(old, uid);
+      }
+      function hadBestScore(old, uid) {
         let theirs = old.scores.get(uid == old.people[0] ? old.people[1] : old.people[0], 0);
         let score = old.scores.get(uid, 0);
         return old.round > 0 && score >= old.target && score > theirs ? 1 : 0;
       }
       // Only the person whose turn it is can spin, and only once the week is over.
+      // If they don't for 3 days, both can.
       function isSpin() {
         let d = request.resource.data;
         let old = resource.data;
-        return d.diff(old).affectedKeys().hasOnly(['spinner', 'round', 'goal', 'target', 'start', 'end', 'until', 'scores', 'wins'])
-          && old.spinner == me() && d.spinner == other(old.people)
-          && (old.round == 0 || request.time >= old.until)
+        return d.diff(old).affectedKeys().hasOnly(['spinner', 'round', 'goal', 'target', 'start', 'end', 'until', 'scores', 'wins', 'gaveUp'])
+          && (old.spinner == me() || (old.round > 0 && request.time >= old.until + duration.value(3, 'd')))
+          && d.spinner == other(old.people) && !('gaveUp' in d)
+          && (old.round == 0 || request.time >= old.until || 'gaveUp' in old)
           && d.round == old.round + 1
           && d.goal is string && d.goal.size() <= 20
           && d.target is number && d.target > 0
@@ -107,6 +114,14 @@ service cloud.firestore {
           && d.wins.keys().hasOnly(old.people)
           && d.wins.get(old.people[0], 0) == old.wins.get(old.people[0], 0) + won(old, old.people[0])
           && d.wins.get(old.people[1], 0) == old.wins.get(old.people[1], 0) + won(old, old.people[1]);
+      }
+      // Ends the week early. The other person wins it and spins next.
+      function isGivingUp() {
+        let d = request.resource.data;
+        let old = resource.data;
+        return d.diff(old).affectedKeys().hasOnly(['gaveUp', 'spinner'])
+          && old.round > 0 && request.time < old.until && !('gaveUp' in old)
+          && d.gaveUp == me() && d.spinner == other(old.people);
       }
       // Everyone changes only their own name and score.
       function isMyPart() {
@@ -120,8 +135,10 @@ service cloud.firestore {
       }
       allow read: if request.auth != null && me() in resource.data.people;
       allow create: if request.auth != null && isInvitation();
-      allow update: if request.auth != null && me() in resource.data.people && (isSpin() || isMyPart());
-      allow delete: if request.auth != null && me() in resource.data.people;
+      allow update: if request.auth != null && me() in resource.data.people && (isSpin() || isGivingUp() || isMyPart());
+      allow delete: if request.auth != null && me() in resource.data.people
+        && (resource.data.round == 0
+          || !existsAfter(/databases/$(database)/documents/friendships/$(id)));
     }
   }
 }

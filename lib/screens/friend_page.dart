@@ -36,8 +36,8 @@ class _FriendPageState extends State<FriendPage> {
     final ok = await confirmDelete(
       context,
       title: 'Remove $name?',
-      message: "You won't see each other's workouts anymore, and your "
-          'challenge ends.',
+      message: "You won't see each other's workouts anymore, and the score "
+          'between you is deleted.',
       action: 'Remove',
     );
     if (!ok || !mounted) return;

@@ -119,8 +119,7 @@ class FriendsStore extends ChangeNotifier {
       _duels.where((d) => d.id == friend.id).firstOrNull;
 
   /// True if the user can spin the wheel now.
-  bool isMyTurn(Duel duel) =>
-      duel.spinner == uid && duel.canSpin(DateTime.now());
+  bool isMyTurn(Duel duel) => duel.isTurnOf(uid, DateTime.now());
 
   /// Things that wait for the user, for the number on the tab.
   int get waitingCount =>
@@ -368,7 +367,8 @@ class FriendsStore extends ChangeNotifier {
       .doc(friend.id)
       .update({'status': 'accepted', 'names.$uid': name});
 
-  /// Ends a friendship and its challenge, or takes back or turns down a request.
+  /// Ends a friendship and deletes the score between them, or takes back or
+  /// turns down a request.
   Future<void> remove(Friend friend) async {
     final batch = _db.batch()
       ..delete(_db.collection('friendships').doc(friend.id));
@@ -428,12 +428,18 @@ class FriendsStore extends ChangeNotifier {
       'wins': {
         for (final p in duel.people) p: duel.winsOf(p, withThisWeek: true),
       },
+      'gaveUp': FieldValue.delete(),
     });
     return goal;
   }
 
-  /// Ends a challenge for both people, or turns it down.
-  Future<void> endDuel(Duel duel) => _duelDoc(duel.id).delete();
+  /// Ends the week early. The friend wins it and spins next.
+  Future<void> giveUp(Duel duel) => _duelDoc(duel.id)
+      .update({'gaveUp': uid, 'spinner': duel.otherThan(uid)});
+
+  /// Turns down or takes back a challenge that hasn't started. After that, it
+  /// stays until they stop being friends.
+  Future<void> cancelDuel(Duel duel) => _duelDoc(duel.id).delete();
 
   // ---- keeping friends up to date -------------------------------------------
 
@@ -515,7 +521,8 @@ class FriendsStore extends ChangeNotifier {
     final now = DateTime.now();
     for (final d in _duels) {
       // A few days late still counts, for sets logged without internet.
-      if (!d.hasStarted || daysBetween(d.end!, now) > 3) continue;
+      if (!d.hasStarted || d.gaveUp != null) continue;
+      if (daysBetween(d.end!, now) > 3) continue;
       final score = d.goal!.scoreOf(log, d.start!, d.end!);
       if (((d.scores[me] ?? -1) - score).abs() < 0.001) continue;
       await _duelDoc(d.id).update({'scores.$me': score});

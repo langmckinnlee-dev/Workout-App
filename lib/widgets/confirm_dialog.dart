@@ -11,6 +11,7 @@ Future<bool> confirmDelete(
   required String message,
   String action = 'Delete',
   Widget? item,
+  IconData icon = Icons.delete_outline,
 }) async {
   final ok = await showDialog<bool>(
     context: context,
@@ -32,8 +33,7 @@ Future<bool> confirmDelete(
         insetPadding: const EdgeInsets.all(24),
         constraints: const BoxConstraints(maxWidth: 380),
         scrollable: true,
-        icon: const Center(
-            child: IconBadge(Icons.delete_outline, color: kRed, size: 56)),
+        icon: Center(child: IconBadge(icon, color: kRed, size: 56)),
         title: Text(
           title,
           textAlign: TextAlign.center,

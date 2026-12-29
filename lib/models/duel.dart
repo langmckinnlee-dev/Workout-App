@@ -110,10 +110,11 @@ double liftedWeight(Iterable<Exercise> exercises) => exercises.fold(
 int finishedSets(Iterable<Exercise> exercises) => exercises.fold(
     0, (sum, e) => sum + (e.isTimed ? 0 : e.sets.where((s) => s.hasReps).length));
 
-/// A weekly contest between two friends that goes on until one of them ends it.
+/// Weekly contests between two friends, with a running score. Once it has
+/// started, it stays for as long as they are friends.
 ///
 /// The challenged person spins the wheel first, which starts the first week.
-/// After each week the other one spins.
+/// After each week the other one spins. Giving up ends a week early.
 class Duel {
   const Duel({
     required this.id,
@@ -128,6 +129,7 @@ class Duel {
     this.until,
     this.scores = const {},
     this.wins = const {},
+    this.gaveUp,
   });
 
   /// The same as the id of their friendship.
@@ -156,10 +158,22 @@ class Duel {
   /// Weeks won before this one.
   final Map<String, int> wins;
 
+  /// The id of who gave up this week, or null.
+  final String? gaveUp;
+
   bool get hasStarted => goal != null;
 
   /// True once the wheel can be spun, for the first or the next week.
-  bool canSpin(DateTime now) => until == null || !now.isBefore(until!);
+  bool canSpin(DateTime now) =>
+      until == null || gaveUp != null || !now.isBefore(until!);
+
+  /// When both can spin, because the one whose turn it is hasn't.
+  DateTime? get anyoneCanSpinFrom => until?.add(const Duration(days: 3));
+
+  bool isTurnOf(String uid, DateTime now) =>
+      canSpin(now) &&
+      (spinner == uid ||
+          (anyoneCanSpinFrom != null && !now.isBefore(anyoneCanSpinFrom!)));
 
   bool isOver(DateTime now) => hasStarted && canSpin(now);
 
@@ -169,8 +183,10 @@ class Duel {
   bool completed(String uid) => hasStarted && scoreFor(uid) >= target;
 
   /// Who is winning this week, or won it: the one with the highest score, if
-  /// that reaches the goal. Null if nobody does, or for a tie.
+  /// that reaches the goal. Null if nobody does, or for a tie. If someone gave
+  /// up, it's the other one.
   String? get winner {
+    if (gaveUp != null) return otherThan(gaveUp!);
     final [a, b] = people;
     if (scoreFor(a) == scoreFor(b)) return null;
     final best = scoreFor(a) > scoreFor(b) ? a : b;
@@ -217,6 +233,7 @@ class Duel {
           for (final MapEntry(:key, :value) in (m['wins'] as Map).entries)
             key as String: (value as num).toInt(),
         },
+        gaveUp: m['gaveUp'] as String?,
       );
       final complete = [duel.start, duel.end, duel.until]
           .every((d) => (d != null) == duel.hasStarted);
@@ -238,5 +255,6 @@ class Duel {
         'until': ?until,
         'scores': scores,
         'wins': wins,
+        'gaveUp': ?gaveUp,
       };
 }

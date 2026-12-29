@@ -92,10 +92,12 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
           'and distances.',
       '- They cannot see your body weight, water, how hard it felt, email '
           'address or older workouts.',
-      '- A friend you have a challenge with can see your score in it.',
+      '- A friend you have a challenge with can see your score in it. The '
+          'number of weeks each of you won is kept until one of you removes '
+          'the other.',
       '- Anyone who has your friend code can see the name you chose and ask to '
           'be your friend.',
-      'You can remove a friend, end a challenge or get a new code at any '
+      'You can remove a friend, give up a challenge or get a new code at any '
           'time. "Stop sharing" deletes the shared copy of your workouts, your '
           'friends and your scores. People may remember or have saved what they '
           'already saw.',
