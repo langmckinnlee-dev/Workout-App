@@ -340,6 +340,16 @@ class AppStore extends ChangeNotifier {
     saveDay(day);
   }
 
+  /// Moves an exercise so that it's number [to] of its day, counting from 0.
+  void moveExercise(DateTime day, String id, int to) {
+    final exercises = exercisesFor(day);
+    final from = exercises.indexWhere((e) => e.id == id);
+    if (from < 0 || from == to) return;
+    exercises.insert(
+        to.clamp(0, exercises.length - 1), exercises.removeAt(from));
+    saveDay(day);
+  }
+
   void _setRoutines(List<Routine> all) => routines = all
     ..sort((a, b) => Routine.keyOf(a.name).compareTo(Routine.keyOf(b.name)));
 

@@ -12,6 +12,7 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/finish_sheet.dart';
 import '../widgets/friend_actions.dart';
 import '../widgets/progress_sheet.dart';
+import '../widgets/reorder_sheet.dart';
 import '../widgets/ui.dart';
 import '../widgets/workout_timer_bar.dart';
 
@@ -166,6 +167,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
           appBar: PageAppBar(
               _isToday ? "Today's workout" : shortDate(widget.date),
               actions: [
+                if (exercises.length > 1)
+                  IconButton(
+                    icon: const Icon(Icons.swap_vert),
+                    tooltip: 'Change the order',
+                    onPressed: () => showReorderSheet(context, widget.date),
+                  ),
                 if (exercises.isNotEmpty)
                   IconButton(
                     icon: const Icon(Icons.bookmark_add_outlined),

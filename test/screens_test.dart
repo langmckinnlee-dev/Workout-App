@@ -225,6 +225,30 @@ void main() {
     expect(store.exportData(), contains(dayId(today)));
   });
 
+  testWidgets('exercises can be dragged into another order', (tester) async {
+    store.exercisesFor(today).addAll([
+      for (final name in ['Bench Press', 'Back Squat', 'Pull-Up'])
+        kPresetExercises.firstWhere((p) => p.name == name).toExercise(),
+    ]);
+    List<String> order() =>
+        [for (final e in store.exercisesFor(today)) e.name];
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.byTooltip('Change the order'));
+    await tester.pumpAndSettle();
+    final drag = await tester
+        .startGesture(tester.getCenter(find.byIcon(Icons.drag_handle).first));
+    for (var i = 0; i < 6; i++) {
+      await drag.moveBy(const Offset(0, 15));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(order(), ['Back Squat', 'Bench Press', 'Pull-Up']);
+
+    store.moveExercise(today, store.exercisesFor(today).last.id, 0);
+    expect(order(), ['Pull-Up', 'Back Squat', 'Bench Press']);
+  });
+
   testWidgets('a note comes back the next time', (tester) async {
     logBench();
     await open(tester, WorkoutPage(date: today));
