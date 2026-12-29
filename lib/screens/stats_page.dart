@@ -8,6 +8,7 @@ import '../models/streak.dart';
 import '../models/suggestion.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/badges_panel.dart';
 import '../widgets/goal_wheel.dart';
 import '../widgets/muscle_panel.dart';
 import '../widgets/ui.dart';
@@ -92,6 +93,8 @@ class _StatsPageState extends State<StatsPage> {
                     ],
                   ),
                 ),
+                gap,
+                BadgesPanel(workouts: store.workouts),
                 gap,
                 MusclePanel(workouts: store.workouts, today: today),
               ],
