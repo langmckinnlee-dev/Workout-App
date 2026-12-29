@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// Who can read and change what. Publish with:
+//   firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function me() {
+      return request.auth.uid;
+    }
+    function isName(name) {
+      return name is string && name.size() > 0 && name.size() <= 30;
+    }
+    // Two people share one friendship, named after both.
+    function areFriends(other) {
+      let id = me() < other ? me() + '_' + other : other + '_' + me();
+      return get(/databases/$(database)/documents/friendships/$(id)).data.status == 'accepted';
+    }
+
+    // People can only read and change their own log and settings.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // What friends can see of someone's log. It leaves out body weight and water.
+    match /sharedWorkouts/{uid}/days/{day} {
+      allow read: if request.auth != null && (me() == uid || areFriends(uid));
+      allow write: if request.auth != null && me() == uid;
+    }
+
+    // Finds the person behind a friend code. The codes can't be listed.
+    match /friendCodes/{code} {
+      function isMine() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'name']) && d.uid == me() && isName(d.name);
+      }
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && code.size() == 8 && isMine();
+      allow update: if request.auth != null && resource.data.uid == me() && isMine();
+      allow delete: if request.auth != null && resource.data.uid == me();
+    }
+
+    match /friendships/{id} {
+      // Asking someone takes their code, and they start out as not accepted.
+      function isRequest() {
+        let d = request.resource.data;
+        let other = d.people[0] == me() ? d.people[1] : d.people[0];
+        let found = get(/databases/$(database)/documents/friendCodes/$(d.code)).data;
+        return d.keys().hasOnly(['people', 'from', 'status', 'names', 'code'])
+          && d.people.size() == 2 && d.people[0] < d.people[1]
+          && id == d.people[0] + '_' + d.people[1]
+          && me() in d.people && d.from == me() && d.status == 'pending'
+          && d.names.keys().hasOnly(d.people)
+          && isName(d.names[me()])
+          && found.uid == other && found.name == d.names[other];
+      }
+      // Only the person who was asked can accept.
+      function isAnswer() {
+        let d = request.resource.data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['status', 'names'])
+          && d.names.diff(resource.data.names).affectedKeys().hasOnly([me()])
+          && isName(d.names[me()])
+          && (d.status == resource.data.status
+            || (d.status == 'accepted' && resource.data.from != me()));
+      }
+      allow read: if request.auth != null && me() in resource.data.people;
+      allow create: if request.auth != null && isRequest();
+      allow update: if request.auth != null && me() in resource.data.people && isAnswer();
+      allow delete: if request.auth != null && me() in resource.data.people;
+    }
+
+    match /challenges/{id} {
+      function friendOrNone(people, i) {
+        return people.size() <= i || areFriends(people[i]);
+      }
+      // People can only invite their own friends, up to 8.
+      function isInvitation() {
+        let d = request.resource.data;
+        let p = d.people;
+        return d.keys().hasOnly(['metric', 'exercise', 'start', 'end', 'by', 'people', 'joined', 'names', 'scores'])
+          && d.by == me() && p[0] == me() && d.joined == [me()]
+          && p.size() >= 2 && p.size() <= 9 && p.toSet().size() == p.size()
+          && d.metric is string && d.metric.size() <= 20
+          && (d.exercise == null || (d.exercise is string && d.exercise.size() <= 80))
+          && d.start.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.end.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.names.keys().hasOnly(p) && isName(d.names[me()])
+          && d.scores.keys().hasOnly([me()])
+          && friendOrNone(p, 1) && friendOrNone(p, 2) && friendOrNone(p, 3) && friendOrNone(p, 4)
+          && friendOrNone(p, 5) && friendOrNone(p, 6) && friendOrNone(p, 7) && friendOrNone(p, 8);
+      }
+      // Everyone changes only their own part: join, leave, name and score.
+      function isMyPart() {
+        let d = request.resource.data;
+        let old = resource.data;
+        return d.diff(old).affectedKeys().hasOnly(['people', 'joined', 'names', 'scores'])
+          && d.names.diff(old.names).affectedKeys().hasOnly([me()])
+          && d.scores.diff(old.scores).affectedKeys().hasOnly([me()])
+          && (d.people == old.people
+            ? (d.joined == old.joined || (!(me() in old.joined) && d.joined == old.joined.concat([me()])))
+              && isName(d.names[me()])
+              && (!(me() in d.scores) || (me() in d.joined && d.scores[me()] is number))
+            : me() != old.by
+              && d.people == old.people.removeAll([me()])
+              && d.joined == old.joined.removeAll([me()])
+              && !(me() in d.names) && !(me() in d.scores));
+      }
+      allow read: if request.auth != null && me() in resource.data.people;
+      allow create: if request.auth != null && isInvitation();
+      allow update: if request.auth != null && me() in resource.data.people && isMyPart();
+      allow delete: if request.auth != null && resource.data.by == me();
+    }
+  }
+}

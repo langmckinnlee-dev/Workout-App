@@ -35,6 +35,10 @@ class AppStore extends ChangeNotifier {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _daysSub;
 
   String? _uid;
+
+  /// The id of the user whose data this is, or null if nobody is signed in.
+  String? get uid => _uid;
+
   final Map<DateTime, List<Exercise>> _workouts = {};
   final Map<DateTime, int> _water = {};
 
@@ -187,7 +191,8 @@ class AppStore extends ChangeNotifier {
   }
 
   /// The user's log and settings, as text they can keep.
-  String exportData({String? name, String? email}) {
+  String exportData(
+      {String? name, String? email, Map<String, dynamic>? friends}) {
     final days = {..._workouts.keys, ..._water.keys}.toList()..sort();
     return const JsonEncoder.withIndent('  ').convert({
       'name': name,
@@ -197,6 +202,7 @@ class AppStore extends ChangeNotifier {
       'agreedToTermsVersion': _consentVersion,
       'hiddenExercises': hiddenExercises.toList(),
       'exerciseEdits': exerciseEdits,
+      'friendsAndChallenges': ?friends,
       'days': {
         for (final day in days)
           if (hasWorkout(day) || waterFor(day) > 0)
