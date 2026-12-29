@@ -222,6 +222,11 @@ class _MuscleSheet extends StatelessWidget {
           _title(context, 'How to train it'),
           const SizedBox(height: 4),
           Text(m.tip, style: const TextStyle(fontSize: 15, height: 1.4)),
+          const SizedBox(height: 6),
+          const Text(
+            'General information, not medical advice. Stop if something hurts.',
+            style: TextStyle(color: kMuted, fontSize: 13),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -398,7 +403,8 @@ String cardioEffortText(Exercise e) {
   };
   final effort = (mets ?? kind.metsFelt(e.intensity)).toStringAsFixed(1);
   return '${mets == null ? 'This would take' : 'This took'} about $effort '
-      'times the energy of sitting still, going by $from. $tip';
+      'times the energy of sitting still, going by $from. $tip '
+      'This is an estimate.';
 }
 
 /// Shows which muscles [exercise] works, on the body and in words.
@@ -464,6 +470,18 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
               style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 16),
           BodyMap(
+            describe: (side) {
+              String names(List<MuscleGroup> muscles) => [
+                    for (final m in muscles)
+                      if (side.contains(m)) m.label,
+                  ].join(', ');
+              final text = [
+                if (names(main) case final n when n.isNotEmpty) 'Main: $n.',
+                if (names(helping) case final n when n.isNotEmpty)
+                  'Helping: $n.',
+              ].join(' ');
+              return text.isEmpty ? 'Nothing worked here.' : text;
+            },
             maxWidth: 300,
             colorOf: (m) => main.contains(m)
                 ? mainColor

@@ -184,6 +184,15 @@ class _MusclePanelState extends State<MusclePanel> {
       ),
       const SizedBox(height: 16),
       BodyMap(
+        describe: (side) {
+          final names = [
+            for (final m in worked)
+              if (side.contains(m)) m.label,
+          ];
+          return names.isEmpty
+              ? 'Nothing worked here ${_period.phrase}.'
+              : 'Worked ${_period.phrase}, most first: ${names.join(', ')}.';
+        },
         colorOf: (m) =>
             stats.isWorked(m) ? kHeat.at(stats.intensity(m)) : null,
         glows: (m) => stats.intensity(m) >= 0.5,
@@ -284,6 +293,15 @@ class _MusclePanelState extends State<MusclePanel> {
     return [
       const SizedBox(height: 4),
       BodyMap(
+        describe: (side) {
+          final names = [
+            for (final m in resting)
+              if (side.contains(m)) m.label,
+          ];
+          return names.isEmpty
+              ? 'Everything here is rested.'
+              : 'Still recovering, most tired first: ${names.join(', ')}.';
+        },
         colorOf: (m) => kRest.at(recovery[m]!.rested),
         selected: _open,
         onTap: _openMuscle,

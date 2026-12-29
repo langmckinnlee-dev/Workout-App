@@ -10,30 +10,50 @@ class WeekBars extends StatelessWidget {
 
   final List<({DateTime day, double volume, bool trained})> days;
 
-  static const _height = 84.0;
-  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
   @override
   Widget build(BuildContext context) {
     final most = days.fold<double>(0, (m, d) => d.volume > m ? d.volume : m);
     return Row(
       children: [
         for (final (i, d) in days.indexed)
-          Expanded(child: _bar(d, most, isToday: i == days.length - 1)),
+          Expanded(child: _Bar(d, most, isToday: i == days.length - 1)),
       ],
     );
   }
+}
 
-  Widget _bar(({DateTime day, double volume, bool trained}) d, double most,
-      {required bool isToday}) {
+class _Bar extends StatefulWidget {
+  const _Bar(this.d, this.most, {required this.isToday});
+
+  final ({DateTime day, double volume, bool trained}) d;
+
+  /// The highest volume of all the days.
+  final double most;
+  final bool isToday;
+
+  @override
+  State<_Bar> createState() => _BarState();
+}
+
+class _BarState extends State<_Bar> {
+  static const _height = 84.0;
+  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  final _tip = GlobalKey<TooltipState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final _Bar(:d, :most, :isToday) = widget;
     // A workout without any weight still gets a visible bar.
     final height = !d.trained
         ? 4.0
         : (most == 0 ? 12.0 : (_height * d.volume / most).clamp(12.0, _height));
-    return Tooltip(
+    final text = '${shortDate(d.day)}: '
+        '${d.trained ? '${formatNumber(d.volume)} lb' : 'rest day'}';
+    final bar = Tooltip(
+      key: _tip,
       triggerMode: TooltipTriggerMode.tap,
-      message: '${shortDate(d.day)}: '
-          '${d.trained ? '${formatNumber(d.volume)} lb' : 'rest day'}',
+      message: text,
       child: Column(
         children: [
           Container(
@@ -62,6 +82,17 @@ class WeekBars extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      // With a keyboard, moving to a bar shows its number.
+      child: Focus(
+        onFocusChange: (focused) => focused
+            ? _tip.currentState?.ensureTooltipVisible()
+            : Tooltip.dismissAllToolTips(),
+        child: bar,
       ),
     );
   }

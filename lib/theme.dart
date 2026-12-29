@@ -82,7 +82,16 @@ ThemeData buildAppTheme() {
   // Built on the default styles so they keep the app's font.
   final buttonText = base.textTheme.labelLarge
       ?.copyWith(fontSize: 16, fontWeight: FontWeight.w700);
+  // A white ring shows which button the keyboard is on. The default is only a
+  // slightly different shade.
+  final focusRing = WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.focused)
+          ? const BorderSide(color: Colors.white, width: 3)
+          : null);
   return base.copyWith(
+    focusColor: Colors.white.withValues(alpha: 0.28),
+    textButtonTheme: TextButtonThemeData(style: ButtonStyle(side: focusRing)),
+    iconButtonTheme: IconButtonThemeData(style: ButtonStyle(side: focusRing)),
     textTheme: base.textTheme.copyWith(
       headlineLarge: base.textTheme.headlineLarge
           ?.copyWith(fontWeight: FontWeight.w800),
@@ -129,7 +138,7 @@ ThemeData buildAppTheme() {
         minimumSize: const Size(48, 48),
         shape: buttonShape,
         textStyle: buttonText,
-      ),
+      ).copyWith(side: focusRing),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: kBlue,

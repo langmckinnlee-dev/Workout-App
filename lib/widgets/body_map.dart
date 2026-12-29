@@ -51,6 +51,7 @@ class BodyMap extends StatelessWidget {
   const BodyMap({
     super.key,
     required this.colorOf,
+    required this.describe,
     this.glows,
     this.selected,
     this.onTap,
@@ -58,6 +59,10 @@ class BodyMap extends StatelessWidget {
   });
 
   final Color? Function(MuscleGroup) colorOf;
+
+  /// Says in words what the colors show, given the muscles on one side. For
+  /// people who can't see the picture.
+  final String Function(Iterable<MuscleGroup>) describe;
 
   /// Which muscles get a soft glow around them.
   final bool Function(MuscleGroup)? glows;
@@ -85,10 +90,14 @@ class BodyMap extends StatelessWidget {
       children: [
         AspectRatio(
           aspectRatio: kBodySize.aspectRatio,
-          child: LayoutBuilder(
-            builder: (context, box) {
+          child: Semantics(
+            image: true,
+            label: '$label of the body. ${describe(shapes.muscles.keys)}',
+            child: LayoutBuilder(builder: (context, box) {
               final scale = box.maxWidth / kBodySize.width;
               return GestureDetector(
+                // Every muscle is also a button in the list below the picture.
+                excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
                 onTapUp: onTap == null
                     ? null
@@ -111,7 +120,7 @@ class BodyMap extends StatelessWidget {
                   ),
                 ),
               );
-            },
+            }),
           ),
         ),
         const SizedBox(height: 6),

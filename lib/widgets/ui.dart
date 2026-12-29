@@ -79,7 +79,10 @@ class IconBadge extends StatelessWidget {
           color: color.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(size * 0.3),
         ),
-        child: Icon(icon, color: color, size: size * 0.52),
+        child: Icon(icon,
+            // Dark colors are hard to see on their own tint.
+            color: color.computeLuminance() < 0.15 ? asText(color) : color,
+            size: size * 0.52),
       );
 }
 

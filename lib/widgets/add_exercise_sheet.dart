@@ -370,6 +370,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                 ),
               ),
               IconButton(
+                tooltip: 'Close',
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -596,6 +597,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         Row(
           children: [
             IconButton(
+              tooltip: 'Back',
               icon: const Icon(Icons.arrow_back),
               onPressed: _leaveCustom,
             ),

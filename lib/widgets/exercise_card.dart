@@ -821,6 +821,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
           activeColor: color,
           inactiveColor: kSurfaceHigh,
           label: '$value',
+          semanticFormatterCallback: (v) =>
+              'Intensity ${v.round()} of 10, ${_intensityLabel(v.round())}',
           onChanged: (v) => setState(() => exercise.intensity = v.round()),
           onChangeEnd: (_) => widget.onChanged?.call(),
         ),
