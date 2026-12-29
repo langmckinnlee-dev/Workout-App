@@ -249,6 +249,28 @@ void main() {
     expect(order(), ['Pull-Up', 'Back Squat', 'Bench Press']);
   });
 
+  testWidgets('home leads to every exercise and its best', (tester) async {
+    logBench();
+    store.exercisesFor(today).addAll([
+      Exercise('Bench Press', equipment: Equipment.dumbbell)
+        ..sets.add(SetEntry(weight: 60, reps: 9)),
+      Exercise('Back Squat'), // nothing done
+    ]);
+    await open(tester, const HomeShell());
+    await tester.tap(find.text('See all exercises'));
+    await tester.pumpAndSettle();
+    expect(find.text('Best: 135 lb × 10'), findsOneWidget);
+    expect(find.text('Best: 60 lb × 9'), findsOneWidget);
+    expect(find.text('Back Squat'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'dumb bench');
+    await tester.pumpAndSettle();
+    expect(find.text('Best: 135 lb × 10'), findsNothing);
+    await tester.tap(find.text('Best: 60 lb × 9'));
+    await tester.pumpAndSettle();
+    expect(find.text('Every time you did it'), findsOneWidget);
+  });
+
   testWidgets('a note comes back the next time', (tester) async {
     logBench();
     await open(tester, WorkoutPage(date: today));

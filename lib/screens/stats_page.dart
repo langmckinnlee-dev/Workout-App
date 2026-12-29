@@ -13,6 +13,7 @@ import '../widgets/goal_wheel.dart';
 import '../widgets/muscle_panel.dart';
 import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
+import 'lifts_page.dart';
 import 'workout_page.dart';
 
 /// The Home tab.
@@ -313,6 +314,8 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Widget _allTime(AppStore store) => Panel(
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute<void>(builder: (_) => const LiftsPage())),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -325,6 +328,9 @@ class _StatsPageState extends State<StatsPage> {
               style:
                   const TextStyle(color: kOrange, fontWeight: FontWeight.w600),
             ),
+            const SizedBox(height: 6),
+            const Text('See all exercises',
+                style: TextStyle(color: kBlue, fontWeight: FontWeight.w600)),
           ],
         ),
       );

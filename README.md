@@ -12,7 +12,8 @@ with Flutter and Firebase.
 - Set and rest timers, with an alert when you've rested long enough
 - A plate calculator with warm-up sets for barbell lifts
 - A note for each exercise that comes back the next time
-- A progress chart for every exercise, and a celebration for personal bests
+- A progress chart for every exercise, a list of all your bests, and a
+  celebration for new ones
 - Pick from preset exercises or create your own and choose the muscles worked
 - Front and back body heatmap of 20 muscles for today, the last 7 days, the last
   30 days or all time, plus an estimate of how rested each muscle is

@@ -24,6 +24,20 @@ List<Session> sessionsOf(
           (day: day, sets: [for (final e in done) ...e.sets]),
     ]..sort((a, b) => a.day.compareTo(b.day));
 
+/// One of each exercise that was ever finished, the most recent first. Doing it
+/// with other equipment makes it another one, like in [sessionsOf].
+List<Exercise> exercisesDone(Map<DateTime, List<Exercise>> workouts) {
+  final days = workouts.keys.toList()..sort((a, b) => b.compareTo(a));
+  final seen = <Object>{};
+  return [
+    for (final day in days)
+      for (final e in workouts[day]!)
+        if (e.isDone &&
+            seen.add((_name(e), e.equipmentKey, e.bodyweight, e.isTimed)))
+          e,
+  ];
+}
+
 /// The newest session of [exercise] from before [day], or null.
 Session? lastTime(Map<DateTime, List<Exercise>> workouts, Exercise exercise,
         DateTime day) =>
