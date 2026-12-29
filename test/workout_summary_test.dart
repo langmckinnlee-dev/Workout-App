@@ -31,7 +31,7 @@ void main() {
       (['Skull Crusher', 'Tricep Pushdown', 'Crunch'], 'Arms + Abs'),
       (['Bench Press', 'Dumbbell Fly', 'Barbell Row', 'Lat Pulldown'], 'Chest & Back'),
       (['Bench Press', 'Pec Deck', 'Deadlift', 'Pull-Up'], 'Chest & Back'),
-      (['Bench Press', 'Chest Dip', 'Barbell Row', 'Lat Pulldown', 'Barbell Curl', 'Skull Crusher'], 'Chest & Back + Arms'),
+      (['Bench Press', 'Chest Dip', 'Barbell Row', 'Lat Pulldown', 'Barbell Curl', 'Skull Crusher'], 'Upper'),
       (['Bench Press', 'Chest Dip', 'Tricep Pushdown', 'Skull Crusher'], 'Push'),
       (['Back Squat', 'Leg Press', 'Bench Press', 'Barbell Row'], 'Full body'),
       (['Back Squat', 'Leg Curl', 'Bench Press', 'Chest Dip'], 'Push + Legs'),

@@ -112,18 +112,16 @@ String workoutType(List<Exercise> exercises) {
       byRegion[BodyRegion.arms] == push + pull + legs;
   final chestAndBack = has(BodyRegion.chest) &&
       has(BodyRegion.back) &&
-      !has(BodyRegion.shoulders);
+      !has(BodyRegion.shoulders) &&
+      !has(BodyRegion.arms);
 
   final parts = [
     if (onlyArms)
       'Arms'
     else if (hasPush && hasPull && hasLegs)
       'Full body'
-    else if (hasPush && hasPull && chestAndBack) ...[
-      'Chest & Back',
-      if (has(BodyRegion.arms)) 'Arms',
-    ] else if (hasPush && hasPull)
-      'Upper'
+    else if (hasPush && hasPull)
+      chestAndBack ? 'Chest & Back' : 'Upper'
     else ...[
       if (hasPush) 'Push',
       if (hasPull) 'Pull',
