@@ -5,6 +5,7 @@ import 'package:flutter_application_1/models/exercise_library.dart';
 import 'package:flutter_application_1/models/muscle_group.dart';
 import 'package:flutter_application_1/models/routine.dart';
 import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter_application_1/models/workout_summary.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/settings_page.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
@@ -269,6 +270,19 @@ void main() {
     await tester.tap(find.text('Best: 60 lb × 9'));
     await tester.pumpAndSettle();
     expect(find.text('Every time you did it'), findsOneWidget);
+  });
+
+  testWidgets('a new user can start with a ready-made workout', (tester) async {
+    await open(tester, WorkoutPage(date: today));
+    await tester.scrollUntilVisible(find.text('Legs'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Legs'));
+    await tester.pumpAndSettle();
+    expect(store.exercisesFor(today), hasLength(5));
+    expect(find.text('Back Squat'), findsOneWidget);
+    for (final r in starterRoutines()) {
+      expect(workoutTypes(r.exercises).first.label, r.name);
+    }
   });
 
   testWidgets('a note comes back the next time', (tester) async {

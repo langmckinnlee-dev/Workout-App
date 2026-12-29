@@ -347,6 +347,19 @@ class _EmptyWorkout extends StatelessWidget {
               exercises: store.exercisesFor(day),
               onTap: () => store.addAgain(date, store.exercisesFor(day)),
             ),
+          // Until there are enough workouts of their own to pick from.
+          if (store.routines.isEmpty && days.length < 3) ...[
+            const SizedBox(height: 28),
+            Text('New here? Try one of these',
+                style: Theme.of(context).textTheme.titleLarge),
+            for (final r in starterRoutines())
+              _StartFrom(
+                icon: Icons.fitness_center,
+                title: r.name,
+                exercises: r.exercises,
+                onTap: () => store.addAgain(date, r.exercises),
+              ),
+          ],
         ],
       ),
     );

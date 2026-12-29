@@ -1,3 +1,4 @@
+import 'exercise_library.dart';
 import 'workout.dart';
 
 /// The same exercise with the same setup, but without any sets. Sets suggest
@@ -75,3 +76,23 @@ class Routine {
     }
   }
 }
+
+const _starters = {
+  'Full body': ['Leg Press', 'Machine Chest Press', 'Lat Pulldown', //
+    'Dumbbell Shoulder Press', 'Leg Curl', 'Plank'],
+  'Push': ['Bench Press', 'Overhead Press', 'Incline Dumbbell Press',
+    'Lateral Raise', 'Tricep Pushdown'],
+  'Pull': ['Lat Pulldown', 'Seated Cable Row', 'Face Pull', 'Dumbbell Curl',
+    'Hammer Curl'],
+  'Legs': ['Back Squat', 'Romanian Deadlift', 'Leg Press', 'Leg Curl',
+    'Standing Calf Raise'],
+};
+
+/// Simple workouts for someone who hasn't logged much yet.
+List<Routine> starterRoutines() => [
+      for (final MapEntry(key: name, value: exercises) in _starters.entries)
+        Routine(name, [
+          for (final e in exercises)
+            kPresetExercises.firstWhere((p) => p.name == e).toExercise(),
+        ]),
+    ];
