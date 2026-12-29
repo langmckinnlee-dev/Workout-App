@@ -1,17 +1,44 @@
 import 'muscle_group.dart';
 
-/// One set: how much weight you lifted and for how many reps.
+/// One set. For a unilateral exercise, weight/reps are the LEFT side
+/// and rightWeight/rightReps are the RIGHT side.
 class SetEntry {
-  SetEntry({required this.weight, required this.reps});
+  SetEntry({
+    required this.weight,
+    required this.reps,
+    this.rightWeight,
+    this.rightReps,
+  });
 
   final double weight;
   final int reps;
+  final double? rightWeight;
+  final int? rightReps;
 
-  Map<String, dynamic> toMap() => {'weight': weight, 'reps': reps};
+  bool get isUnilateral => rightWeight != null && rightReps != null;
+
+  /// Weight x reps, with both sides added together if unilateral.
+  double get volume =>
+      weight * reps + (rightWeight ?? 0) * (rightReps ?? 0);
+
+  /// Text for showing a logged set.
+  String get label => isUnilateral
+      ? 'L: ${formatWeight(weight)} x $reps   '
+          'R: ${formatWeight(rightWeight!)} x $rightReps'
+      : '${formatWeight(weight)} x $reps';
+
+  Map<String, dynamic> toMap() => {
+        'weight': weight,
+        'reps': reps,
+        if (isUnilateral) 'rightWeight': rightWeight,
+        if (isUnilateral) 'rightReps': rightReps,
+      };
 
   factory SetEntry.fromMap(Map<String, dynamic> m) => SetEntry(
         weight: (m['weight'] as num).toDouble(),
         reps: (m['reps'] as num).toInt(),
+        rightWeight: (m['rightWeight'] as num?)?.toDouble(),
+        rightReps: (m['rightReps'] as num?)?.toInt(),
       );
 }
 
@@ -23,6 +50,7 @@ class Exercise {
     this.secondary = const [],
     this.toFailure = false,
     this.intensity = 8,
+    this.unilateral = false,
   });
 
   final String name;
@@ -40,11 +68,13 @@ class Exercise {
   /// How hard the exercise felt, 1 (easy) to 10 (nothing left in the tank).
   int intensity;
 
+  /// True if each side is logged separately.
+  bool unilateral;
+
   final List<SetEntry> sets = [];
 
-  /// "Volume" = weight x reps, summed over every set.
-  double get volume =>
-      sets.fold<double>(0, (sum, s) => sum + s.weight * s.reps);
+  /// "Volume" = weight x reps, summed over every set (and both sides).
+  double get volume => sets.fold<double>(0, (sum, s) => sum + s.volume);
 
   Map<String, dynamic> toMap() => {
         'name': name,
@@ -53,6 +83,7 @@ class Exercise {
         'secondary': secondary.map((m) => m.name).toList(),
         'toFailure': toFailure,
         'intensity': intensity,
+        'unilateral': unilateral,
       };
 
   factory Exercise.fromMap(Map<String, dynamic> m) {
@@ -62,6 +93,7 @@ class Exercise {
       secondary: _parseMuscles(m['secondary']),
       toFailure: m['toFailure'] as bool? ?? false,
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
+      unilateral: m['unilateral'] as bool? ?? false,
     );
     for (final s in (m['sets'] as List? ?? const [])) {
       e.sets.add(SetEntry.fromMap(Map<String, dynamic>.from(s as Map)));
