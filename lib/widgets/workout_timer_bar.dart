@@ -41,8 +41,12 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
           if (!timer.isTimingSet && !timer.isResting) return const SizedBox();
           final color = timer.isTimingSet ? kBlue : kGreen;
           return Container(
-            color: const Color(0xFF111111),
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(color.withValues(alpha: 0.16), kSurface),
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Row(
               children: [
                 Icon(Icons.timer_outlined, color: color),
@@ -53,8 +57,10 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                     '${formatSeconds(timer.elapsed.inSeconds)}',
                     style: TextStyle(
                       color: color,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      // Keeps the digits from jumping around.
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),

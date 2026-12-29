@@ -8,6 +8,7 @@ import '../models/muscle.dart';
 import '../models/workout.dart';
 import '../theme.dart';
 import 'confirm_dialog.dart';
+import 'ui.dart';
 
 /// Slides up from the bottom so the user can pick a preset exercise or make a
 /// custom one. Returns the new Exercise, or null if they close it.
@@ -15,7 +16,7 @@ Future<Exercise?> showAddExerciseSheet(BuildContext context) {
   return showModalBottomSheet<Exercise>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF111111),
+    showDragHandle: true,
     builder: (_) => const _AddExerciseSheet(),
   );
 }
@@ -226,27 +227,28 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: inset),
       child: SizedBox(
-        height: math.min(screenHeight * 0.85, screenHeight - inset - 48),
+        // The 48 pixel drag handle sits above this.
+        height: math.min(screenHeight * 0.82, screenHeight - inset - 96),
         child: _custom ? _buildCustom(context) : _buildPresets(context),
       ),
     );
   }
 
-  /// "Chest · Triceps" in green, with helper muscles after a "+" in grey.
+  /// The main muscles in white, with helper muscles after a "+" in grey.
   Widget _muscleSummary(PresetExercise p) {
     if (p.primary.isEmpty) {
       return const Text('No muscles set',
-          style: TextStyle(color: Colors.white54));
+          style: TextStyle(color: kMuted));
     }
     return Text.rich(TextSpan(children: [
       TextSpan(
         text: p.primary.map((m) => m.label).join(' · '),
-        style: const TextStyle(color: kBlue),
+        style: const TextStyle(color: Color(0xFFDDE3EA)),
       ),
       if (p.secondary.isNotEmpty)
         TextSpan(
-          text: '   +  ${p.secondary.map((m) => m.label).join(' · ')}',
-          style: const TextStyle(color: kGreen),
+          text: '  +  ${p.secondary.map((m) => m.label).join(' · ')}',
+          style: const TextStyle(color: kMuted),
         ),
     ]));
   }
@@ -258,10 +260,11 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
 
     final items = <Widget>[
       ListTile(
-        leading: const Icon(Icons.edit, color: kBlue),
-        title: Text(q.isEmpty ? 'Custom exercise' : 'Custom exercise: "$q"'),
+        leading: const IconBadge(Icons.edit),
+        title: Text(q.isEmpty ? 'Custom exercise' : 'Custom exercise: "$q"',
+            style: _tileTitle),
         subtitle: const Text('Name it and pick the muscles yourself',
-            style: TextStyle(color: Colors.white54)),
+            style: TextStyle(color: kMuted)),
         onTap: () => _startCustom(q),
       ),
     ];
@@ -273,15 +276,10 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         if (p.category != lastCategory) {
           lastCategory = p.category;
           items.add(Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 6),
             child: Text(
-              p.category.toUpperCase(),
-              style: const TextStyle(
-                color: kBlue,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1,
-              ),
+              p.category,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
           ));
         }
@@ -294,7 +292,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         items.add(const Padding(
           padding: EdgeInsets.all(16),
           child: Text('No matches. Tap "Custom exercise" above to create it.',
-              style: TextStyle(color: Colors.white54)),
+              style: TextStyle(color: kMuted)),
         ));
       }
       for (final p in matches) {
@@ -305,16 +303,13 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   'Add exercise',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(color: kBlue),
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
               ),
               IconButton(
@@ -330,7 +325,6 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
             decoration: const InputDecoration(
               hintText: 'Search exercises',
               prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
@@ -340,16 +334,21 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     );
   }
 
+  static const _tileTitle =
+      TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+
   Widget _exerciseTile(PresetExercise p) {
     final isMine = _keyOf.containsKey(p); // only "Your exercises" can be changed
     return ListTile(
-      title: Text(p.name),
+      leading: IconBadge(Icons.fitness_center,
+          color: areaColor(p.primary.firstOrNull)),
+      title: Text(p.name, style: _tileTitle),
       subtitle: _muscleSummary(p),
       onTap: () => Navigator.pop(context, p.toExercise()),
       trailing: !isMine
           ? null
           : PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, color: Colors.white70),
+              icon: const Icon(Icons.more_vert, color: kMuted),
               onSelected: (v) => v == 'edit' ? _startEdit(p) : _delete(p),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'edit', child: Text('Edit')),
@@ -407,7 +406,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(text,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    style: const TextStyle(color: kMuted, fontSize: 13)),
               ),
             ],
           ),
@@ -416,7 +415,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.white24),
+        border: Border.all(color: kLine),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -424,12 +423,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         children: [
           const Text('Key',
               style: TextStyle(
-                  color: Colors.white54,
+                  color: kMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.bold)),
           row(kBlue, 'Tap once: primary (the main muscle worked)'),
           row(kGreen, 'Tap twice: secondary (a helping muscle)'),
-          row(Colors.white24, 'Tap a third time: clear it'),
+          row(kLine, 'Tap a third time: clear it'),
         ],
       ),
     );
@@ -453,10 +452,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
             ),
             Text(
               editing ? 'Edit exercise' : 'Custom exercise',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(color: kBlue),
+              style: Theme.of(context).textTheme.titleLarge,
             ),
           ],
         ),
@@ -467,7 +463,6 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(
             labelText: 'Exercise name',
-            border: OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() => _autofilled = false),
         ),
@@ -475,7 +470,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           const SizedBox(height: 8),
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.white24),
+              border: Border.all(color: kLine),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -485,7 +480,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                   padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: Text(
                     'Suggestions · tap to autofill',
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: kMuted, fontSize: 12),
                   ),
                 ),
                 for (final p in suggestions)
@@ -496,7 +491,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                           ? Icons.history
                           : Icons.fitness_center,
                       size: 18,
-                      color: Colors.white54,
+                      color: kMuted,
                     ),
                     title: Text(p.name),
                     subtitle: _muscleSummary(p),
@@ -510,7 +505,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         Text('Muscles worked', style: Theme.of(context).textTheme.titleMedium),
         const Text(
           'Tap a muscle once for primary, twice for secondary.',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: kMuted),
         ),
         const SizedBox(height: 8),
         Wrap(

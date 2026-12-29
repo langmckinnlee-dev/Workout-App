@@ -240,7 +240,7 @@ void main() {
     final exercises = [Exercise('Bench')];
     await open(tester, exercises);
     await typeSet(tester, 'Bench', ['225']);
-    await pickResult(tester, 'Bench', 'Completed', 'Failed attempt');
+    await pickResult(tester, 'Bench', 'Done', 'Failed attempt');
 
     await tapInCard(tester, 'Bench', find.text('Save'));
 
@@ -259,7 +259,7 @@ void main() {
     ];
     await open(tester, exercises);
 
-    await pickResult(tester, 'Bench', 'Completed', 'To failure');
+    await pickResult(tester, 'Bench', 'Done', 'To failure');
 
     expect(exercises.single.sets.map((s) => s.outcome),
         [SetOutcome.completed, SetOutcome.toFailure]);
@@ -274,7 +274,7 @@ void main() {
     await tapInCard(tester, 'Pull-Up', find.text('Save'));
 
     expect(exercises.single.volume, 1800 + 1025);
-    expect(inCard('Pull-Up', find.text('BW + 25 lb')), findsOneWidget);
+    expect(inCard('Pull-Up', find.text('BW + 25 lb × 5')), findsOneWidget);
   });
 
   testWidgets('choosing equipment is saved and shows its own best',
@@ -288,7 +288,7 @@ void main() {
     expect(find.text('Personal best (Cable: rope): 50 lb × 12'),
         findsOneWidget);
 
-    await tapInCard(tester, 'My custom lift', find.text('Not set').last);
+    await tapInCard(tester, 'My custom lift', find.text('Equipment'));
     await tester.tap(find.text('Dumbbell').last);
     await tester.pumpAndSettle();
 

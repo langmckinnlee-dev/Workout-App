@@ -4,6 +4,7 @@ import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
+import '../widgets/ui.dart';
 import '../widgets/workout_timer_bar.dart';
 
 import '../theme.dart';
@@ -58,40 +59,40 @@ class _WorkoutPageState extends State<WorkoutPage> {
       listenable: _store,
       builder: (context, _) {
         final exercises = _exercises;
-        final totalVolume = _store.volumeFor(widget.date);
+        final sets = exercises.fold<int>(0, (n, e) => n + e.sets.length);
 
         return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              _isToday ? "Today's Workout" : shortDate(widget.date),
-              style: const TextStyle(color: kBlue, fontWeight: FontWeight.bold),
-            ),
-          ),
-          body: Column(
+          appBar: PageAppBar(
+              _isToday ? "Today's workout" : shortDate(widget.date)),
+          body: PageBody(
+              child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total volume',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    Text(
-                      '${totalVolume.toStringAsFixed(0)} lb',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(color: kGreen),
-                    ),
-                  ],
+              if (exercises.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: BigStat(
+                          '${formatNumber(_store.volumeFor(widget.date))} lb',
+                          'total volume',
+                        ),
+                      ),
+                      Expanded(
+                        child: BigStat('$sets', sets == 1 ? 'set' : 'sets'),
+                      ),
+                      Expanded(
+                        child: BigStat('${exercises.length}',
+                            exercises.length == 1 ? 'exercise' : 'exercises'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Divider(height: 1),
               if (_timed) WorkoutTimerBar(timer: _store.timer),
               Expanded(
                 child: exercises.isEmpty
-                    ? const Center(
-                        child: Text('Tap "Exercise" to start your workout'))
+                    ? const _EmptyWorkout()
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 88),
                         itemCount: exercises.length,
@@ -122,10 +123,8 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       ),
               ),
             ],
-          ),
+          )),
           floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: kBlue,
-            foregroundColor: Colors.black,
             onPressed: _addExercise,
             icon: const Icon(Icons.add),
             label: const Text('Exercise'),
@@ -134,4 +133,30 @@ class _WorkoutPageState extends State<WorkoutPage> {
       },
     );
   }
+}
+
+class _EmptyWorkout extends StatelessWidget {
+  const _EmptyWorkout();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 88),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const IconBadge(Icons.fitness_center, size: 96),
+              const SizedBox(height: 22),
+              Text("Let's get moving",
+                  style: Theme.of(context).textTheme.headlineMedium),
+              const SizedBox(height: 6),
+              const Text(
+                'Add your first exercise to start logging sets.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: kMuted, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      );
 }
