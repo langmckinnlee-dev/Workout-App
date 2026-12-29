@@ -13,6 +13,14 @@ void celebrate(
   required String message,
   required String extra,
 }) {
+  _show(context, title: title, message: message, extra: extra);
+}
+
+/// Only the confetti.
+void throwConfetti(BuildContext context) => _show(context);
+
+void _show(BuildContext context,
+    {String? title, String message = '', String extra = ''}) {
   HapticFeedback.heavyImpact();
   late final OverlayEntry entry;
   entry = OverlayEntry(
@@ -36,7 +44,8 @@ class _Celebration extends StatefulWidget {
     required this.onDone,
   });
 
-  final String title;
+  /// Null for only confetti.
+  final String? title;
   final String message;
   final String extra;
   final VoidCallback onDone;
@@ -85,7 +94,8 @@ class _CelebrationState extends State<_Celebration>
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
-    final banner = _banner(context);
+    final title = widget.title;
+    final banner = title == null ? const SizedBox() : _banner(title);
     return Stack(
       children: [
         if (!still)
@@ -124,7 +134,7 @@ class _CelebrationState extends State<_Celebration>
     );
   }
 
-  Widget _banner(BuildContext context) => Semantics(
+  Widget _banner(String title) => Semantics(
         liveRegion: true,
         container: true,
         child: ConstrainedBox(
@@ -147,7 +157,7 @@ class _CelebrationState extends State<_Celebration>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.title,
+                          Text(title,
                               style: const TextStyle(
                                   fontSize: 20, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 2),

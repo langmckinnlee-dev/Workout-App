@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
 import '../data/friends_store.dart';
-import '../models/challenge.dart';
+import '../models/duel.dart';
 import '../models/history.dart';
 import '../models/shared_workout.dart';
 import '../models/workout.dart';
@@ -36,8 +36,8 @@ class _FriendPageState extends State<FriendPage> {
     final ok = await confirmDelete(
       context,
       title: 'Remove $name?',
-      message: "You won't see each other's workouts anymore. Challenges you "
-          'are both in keep going.',
+      message: "You won't see each other's workouts anymore, and your "
+          'challenge ends.',
       action: 'Remove',
     );
     if (!ok || !mounted) return;

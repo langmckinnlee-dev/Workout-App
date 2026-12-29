@@ -17,8 +17,8 @@ with Flutter and Firebase.
 - Daily water tracking with a goal
 - Cardio by time and distance
 - Friends, added by code, who can see each other's last 30 days of workouts
-- Challenges between friends: most weight, heaviest rep, sets, reps, workouts
-  or cardio
+- Weekly one-on-one challenges: the challenged friend spins a wheel that picks
+  the goal, and the best score that reaches it wins the week
 - Google sign-in, with data synced through Firestore
 - Copy your data or delete your account in Settings
 

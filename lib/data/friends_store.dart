@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../models/challenge.dart';
+import '../models/duel.dart';
 import '../models/shared_workout.dart';
 import '../models/workout.dart';
 import 'app_store.dart';
@@ -38,7 +38,6 @@ class FriendsException implements Exception {
 }
 
 const kMaxNameLength = 30;
-const kMaxChallengeFriends = 8;
 
 /// Friends and challenges. All of it is off until the user turns it on.
 ///
@@ -47,7 +46,7 @@ const kMaxChallengeFriends = 8;
 ///   friendCodes/{code}                  -> { uid, name }
 ///   friendships/{uidA_uidB}             -> { people, from, status, names, code }
 ///   sharedWorkouts/{uid}/days/{yyyy-MM-dd} -> { exercises }
-///   challenges/{id}                     -> see [Challenge]
+///   duels/{uidA_uidB}                   -> see [Duel]
 ///
 /// The shared workouts are copies without private details (see [sharedDay]).
 /// Everyone's own app adds up their score.
@@ -69,7 +68,7 @@ class FriendsStore extends ChangeNotifier {
   String? _uid;
   StreamSubscription<dynamic>? _meSub;
   StreamSubscription<dynamic>? _friendsSub;
-  StreamSubscription<dynamic>? _challengesSub;
+  StreamSubscription<dynamic>? _duelsSub;
   Timer? _soon;
 
   /// What friends can see now, as day ids with fingerprints. Null until known.
@@ -89,7 +88,7 @@ class FriendsStore extends ChangeNotifier {
   String? name;
   String? code;
   List<Friend> _friends = const [];
-  List<Challenge> _challenges = const [];
+  List<Duel> _duels = const [];
 
   bool get isOn => code != null;
   String get uid => _uid ?? '';
@@ -97,28 +96,35 @@ class FriendsStore extends ChangeNotifier {
   List<Friend> friendsWith(FriendStatus status) =>
       [for (final f in _friends) if (f.status == status) f];
 
-  /// Challenges the user was invited to but hasn't answered.
-  List<Challenge> get invitations => [
-        for (final c in _challenges)
-          if (!c.joined.contains(uid) && !c.isOver(DateTime.now())) c,
-      ];
-
-  /// Challenges the user is in. The ones that end first come first, then the
-  /// ones that are over, newest first.
-  List<Challenge> get challenges {
+  /// The weekly challenges. The ones where it's the user's turn come first, then
+  /// the ones that end first.
+  List<Duel> get duels {
     final now = DateTime.now();
-    final mine = [for (final c in _challenges) if (c.joined.contains(uid)) c];
-    return [
-      ...mine.where((c) => !c.isOver(now)).toList()
-        ..sort((a, b) => a.end.compareTo(b.end)),
-      ...mine.where((c) => c.isOver(now)).toList()
-        ..sort((a, b) => b.end.compareTo(a.end)),
-    ];
+    int order(Duel d) => isMyTurn(d)
+        ? 0
+        : d.isOver(now)
+            ? 2
+            : d.hasStarted
+                ? 1
+                : 3;
+    return [..._duels]..sort((a, b) {
+        final byOrder = order(a).compareTo(order(b));
+        return byOrder != 0
+            ? byOrder
+            : (a.until ?? now).compareTo(b.until ?? now);
+      });
   }
 
-  /// Things that wait for an answer, for the number on the tab.
+  Duel? duelWith(Friend friend) =>
+      _duels.where((d) => d.id == friend.id).firstOrNull;
+
+  /// True if the user can spin the wheel now.
+  bool isMyTurn(Duel duel) =>
+      duel.spinner == uid && duel.canSpin(DateTime.now());
+
+  /// Things that wait for the user, for the number on the tab.
   int get waitingCount =>
-      friendsWith(FriendStatus.askedMe).length + invitations.length;
+      friendsWith(FriendStatus.askedMe).length + _duels.where(isMyTurn).length;
 
   /// Call once from main(), after [AppStore.init].
   void init() {
@@ -158,10 +164,10 @@ class FriendsStore extends ChangeNotifier {
 
   void _stopListening() {
     _friendsSub?.cancel();
-    _challengesSub?.cancel();
+    _duelsSub?.cancel();
     _soon?.cancel();
     _friends = const [];
-    _challenges = const [];
+    _duels = const [];
     _sent = null;
     failed = false;
   }
@@ -174,14 +180,19 @@ class FriendsStore extends ChangeNotifier {
       ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       notifyListeners();
     }, onError: _loadFailed);
-    _challengesSub = _mine('challenges').snapshots().listen((snap) {
-      _challenges = [
-        for (final d in snap.docs) ?Challenge.fromMap(d.id, d.data()),
-      ];
+    _duelsSub = _mine('duels').snapshots().listen((snap) {
+      _duels = [for (final d in snap.docs) ?_readDuel(d)];
       notifyListeners();
       logChanged();
     }, onError: _loadFailed);
     logChanged();
+  }
+
+  static Duel? _readDuel(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    final until = data['until'];
+    return Duel.fromMap(doc.id,
+        {...data, 'until': until is Timestamp ? until.toDate() : null});
   }
 
   static Friend? _readFriend(String id, Map<String, dynamic> m, String me) {
@@ -211,6 +222,8 @@ class FriendsStore extends ChangeNotifier {
       _db.collection('sharedWorkouts').doc(_uid).collection('days');
   DocumentReference<Map<String, dynamic>> _codeDoc(String code) =>
       _db.collection('friendCodes').doc(code);
+  DocumentReference<Map<String, dynamic>> _duelDoc(String id) =>
+      _db.collection('duels').doc(id);
   Query<Map<String, dynamic>> _mine(String collection) =>
       _db.collection(collection).where('people', arrayContains: _uid);
 
@@ -261,8 +274,8 @@ class FriendsStore extends ChangeNotifier {
       batch.update(
           _db.collection('friendships').doc(f.id), {'names.$uid': name});
     }
-    for (final c in _challenges) {
-      batch.update(_db.collection('challenges').doc(c.id), {'names.$uid': name});
+    for (final d in _duels) {
+      batch.update(_duelDoc(d.id), {'names.$uid': name});
     }
     await batch.commit();
   }
@@ -291,16 +304,11 @@ class FriendsStore extends ChangeNotifier {
     final results = await Future.wait([
       _sharedDays.get(server),
       _mine('friendships').get(server),
-      _mine('challenges').get(server),
+      _mine('duels').get(server),
     ]);
-    final [days, friendships, challenges] = results;
+    final docs = [for (final r in results) ...r.docs];
     final steps = <void Function(WriteBatch)>[
-      for (final d in [...days.docs, ...friendships.docs])
-        (b) => b.delete(d.reference),
-      for (final d in challenges.docs)
-        d.data()['by'] == uid
-            ? (b) => b.delete(d.reference)
-            : (b) => b.update(d.reference, _leaving),
+      for (final d in docs) (b) => b.delete(d.reference),
       (b) => b.delete(_codeDoc(code)),
       // Last, so a failure halfway can be tried again.
       (b) => b.set(_userDoc, {'friends': FieldValue.delete()},
@@ -360,9 +368,14 @@ class FriendsStore extends ChangeNotifier {
       .doc(friend.id)
       .update({'status': 'accepted', 'names.$uid': name});
 
-  /// Ends a friendship, or takes back or turns down a request.
-  Future<void> remove(Friend friend) =>
-      _db.collection('friendships').doc(friend.id).delete();
+  /// Ends a friendship and its challenge, or takes back or turns down a request.
+  Future<void> remove(Friend friend) async {
+    final batch = _db.batch()
+      ..delete(_db.collection('friendships').doc(friend.id));
+    final duel = duelWith(friend);
+    if (duel != null) batch.delete(_duelDoc(duel.id));
+    await batch.commit();
+  }
 
   /// What a friend logged in the last [kSharedDays] days.
   Future<Map<DateTime, List<Exercise>>> workoutsOf(Friend friend) async {
@@ -384,54 +397,43 @@ class FriendsStore extends ChangeNotifier {
     return workouts;
   }
 
-  // ---- challenges -----------------------------------------------------------
+  // ---- weekly challenges ----------------------------------------------------
 
-  /// Starts a challenge today and invites [friends].
-  Future<void> startChallenge({
-    required ChallengeMetric metric,
-    required int days,
-    required List<Friend> friends,
-    String? exercise,
-  }) async {
+  /// Challenges a friend. They start it by spinning the wheel.
+  Future<void> challenge(Friend friend) => _duelDoc(friend.id).set(Duel(
+        id: friend.id,
+        people: [uid, friend.uid]..sort(),
+        names: {uid: name!, friend.uid: friend.name},
+        spinner: friend.uid,
+      ).toMap());
+
+  /// Spins the wheel and starts the week today. The result is saved before
+  /// it's shown, so it can't be spun again for a better one. Never the same
+  /// goal twice in a row.
+  Future<WeeklyGoal> spin(Duel duel, {math.Random? random}) async {
+    final goals = [...WeeklyGoal.values]..remove(duel.goal);
+    final goal = goals[(random ?? math.Random()).nextInt(goals.length)];
     final now = DateTime.now();
-    final challenge = Challenge(
-      id: '',
-      metric: metric,
-      exercise: exercise,
-      start: dayKey(now),
-      end: DateTime(now.year, now.month, now.day + days - 1),
-      by: uid,
-      people: [uid, for (final f in friends) f.uid],
-      joined: [uid],
-      names: {uid: name!, for (final f in friends) f.uid: f.name},
-      scores: const {},
-    );
-    await _db.collection('challenges').add({
-      ...challenge.toMap(),
-      'scores': {uid: challenge.scoreOf(_log(uid) ?? const {})},
+    final start = dayKey(now);
+    final end = DateTime(now.year, now.month, now.day + 6);
+    await _duelDoc(duel.id).update({
+      'spinner': duel.otherThan(uid),
+      'round': duel.round + 1,
+      'goal': goal.name,
+      'target': goal.target,
+      'start': dayId(start),
+      'end': dayId(end),
+      'until': DateTime(now.year, now.month, now.day + 7),
+      'scores': {uid: goal.scoreOf(_log(uid) ?? const {}, start, end)},
+      'wins': {
+        for (final p in duel.people) p: duel.winsOf(p, withThisWeek: true),
+      },
     });
+    return goal;
   }
 
-  Future<void> join(Challenge challenge) =>
-      _db.collection('challenges').doc(challenge.id).update({
-        'joined': FieldValue.arrayUnion([uid]),
-        'names.$uid': name,
-        'scores.$uid': challenge.scoreOf(_log(uid) ?? const {}),
-      });
-
-  Map<String, dynamic> get _leaving => {
-        'people': FieldValue.arrayRemove([uid]),
-        'joined': FieldValue.arrayRemove([uid]),
-        'names.$uid': FieldValue.delete(),
-        'scores.$uid': FieldValue.delete(),
-      };
-
-  /// Leaves a challenge or turns down an invitation. If the user made it, it is
-  /// deleted for everyone.
-  Future<void> leave(Challenge challenge) {
-    final doc = _db.collection('challenges').doc(challenge.id);
-    return challenge.by == uid ? doc.delete() : doc.update(_leaving);
-  }
+  /// Ends a challenge for both people, or turns it down.
+  Future<void> endDuel(Duel duel) => _duelDoc(duel.id).delete();
 
   // ---- keeping friends up to date -------------------------------------------
 
@@ -511,15 +513,12 @@ class FriendsStore extends ChangeNotifier {
     }
 
     final now = DateTime.now();
-    for (final c in _challenges) {
+    for (final d in _duels) {
       // A few days late still counts, for sets logged without internet.
-      if (!c.joined.contains(me) || daysBetween(c.end, now) > 3) continue;
-      final score = c.scoreOf(log);
-      if (((c.scores[me] ?? -1) - score).abs() < 0.001) continue;
-      await _db
-          .collection('challenges')
-          .doc(c.id)
-          .update({'scores.$me': score});
+      if (!d.hasStarted || daysBetween(d.end!, now) > 3) continue;
+      final score = d.goal!.scoreOf(log, d.start!, d.end!);
+      if (((d.scores[me] ?? -1) - score).abs() < 0.001) continue;
+      await _duelDoc(d.id).update({'scores.$me': score});
       if (stopped()) return;
     }
   }
@@ -534,7 +533,10 @@ class FriendsStore extends ChangeNotifier {
             for (final f in _friends)
               {'name': f.name, 'status': f.status.name},
           ],
-          'challenges': [for (final c in _challenges) c.toMap()],
+          'challenges': [
+            for (final d in _duels)
+              {...d.toMap(), 'until': ?d.until?.toIso8601String()},
+          ],
         };
 
   /// Shows this without a server.
@@ -544,14 +546,14 @@ class FriendsStore extends ChangeNotifier {
     String? name,
     String? code,
     List<Friend> friends = const [],
-    List<Challenge> challenges = const [],
+    List<Duel> duels = const [],
   }) {
     _uid = uid;
     loaded = true;
     this.name = name;
     this.code = code;
     _friends = friends;
-    _challenges = challenges;
+    _duels = duels;
     notifyListeners();
   }
 }

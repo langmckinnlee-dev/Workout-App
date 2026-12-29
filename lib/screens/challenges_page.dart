@@ -2,15 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/friends_store.dart';
-import '../models/challenge.dart';
+import '../models/duel.dart';
 import '../models/shared_workout.dart';
 import '../theme.dart';
-import '../widgets/challenge_card.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/duel_card.dart';
 import '../widgets/friend_actions.dart';
 import '../widgets/ui.dart';
 import 'friend_page.dart';
-import 'new_challenge_page.dart';
+import 'wheel_page.dart';
 
 /// Friends, and challenges with them. Starts with an explanation, because
 /// nothing is shared until the user turns it on.
@@ -80,7 +80,7 @@ class ChallengesPage extends StatelessWidget {
   void _rename(BuildContext context) => askForText(
         context,
         title: 'Your name',
-        help: 'Friends and people in your challenges see this.',
+        help: 'Your friends see this.',
         label: 'Name',
         button: 'Save',
         initial: FriendsStore.instance.name ?? '',
@@ -105,8 +105,7 @@ class ChallengesPage extends StatelessWidget {
       context,
       title: 'Stop sharing?',
       message: "Friends won't see your workouts anymore. All your friends are "
-          'removed, you leave your challenges, and the ones you made are '
-          'deleted. Your own workouts stay.',
+          'removed and your challenges end. Your own workouts stay.',
       action: 'Stop sharing',
     );
     if (ok && context.mounted) {
@@ -125,31 +124,44 @@ class ChallengesPage extends StatelessWidget {
         onDone: FriendsStore.instance.addFriend,
       );
 
-  void _newChallenge(BuildContext context, List<Friend> friends) =>
-      Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => NewChallengePage(friends: friends)));
+  void _spin(BuildContext context, Duel duel) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => WheelPage(
+            friendName: duel.nameOf(duel.otherThan(FriendsStore.instance.uid)),
+            spin: () => FriendsStore.instance.spin(duel),
+          ),
+        ),
+      );
 
-  Future<void> _leave(BuildContext context, Challenge challenge) async {
+  Future<void> _challenge(BuildContext context, Friend friend) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await doWithFriends(
+        context, () => FriendsStore.instance.challenge(friend))) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Challenge sent. ${friend.name} spins the wheel.')));
+    }
+  }
+
+  Future<void> _end(BuildContext context, Duel duel) async {
     final store = FriendsStore.instance;
-    final mine = challenge.by == store.uid;
-    final ok = await confirmDelete(
-      context,
-      title: mine ? 'Delete this challenge?' : 'Leave this challenge?',
-      item: DeleteItem(
-        icon: challengeIcon(challenge.metric),
-        color: kOrange,
-        name: challenge.title,
-        details: challenge.timeText(DateTime.now()),
-      ),
-      message: mine
-          ? 'You made it, so it will be deleted for everyone.'
-          : 'Your score will be removed from it.',
-      action: mine ? 'Delete' : 'Leave',
-    );
+    // Saying no to a new challenge loses nothing, so it isn't asked twice.
+    final ok = !duel.hasStarted ||
+        await confirmDelete(
+          context,
+          title: 'End this challenge?',
+          item: DeleteItem(
+            icon: Icons.emoji_events,
+            color: kOrange,
+            name: 'You vs ${duel.nameOf(duel.otherThan(store.uid))}',
+            details: 'Week ${duel.round}',
+          ),
+          message: 'It ends for both of you, and the wins are deleted. You '
+              'stay friends.',
+          action: 'End',
+        );
     if (ok && context.mounted) {
-      await doWithFriends(context, () => store.leave(challenge));
+      await doWithFriends(context, () => store.endDuel(duel));
     }
   }
 
@@ -158,8 +170,7 @@ class ChallengesPage extends StatelessWidget {
     final friends = store.friendsWith(FriendStatus.accepted);
     final requests = store.friendsWith(FriendStatus.askedMe);
     final waiting = store.friendsWith(FriendStatus.waiting);
-    final invitations = store.invitations;
-    final challenges = store.challenges;
+    final duels = store.duels;
     const gap = SizedBox(height: 12);
 
     return ListView(
@@ -176,44 +187,20 @@ class ChallengesPage extends StatelessWidget {
           ),
           gap,
         ],
-        for (final c in invitations) ...[
-          _Question(
-            icon: challengeIcon(c.metric),
-            title: '${c.nameOf(c.by)} challenges you',
-            text: '${c.title}. ${c.timeText(DateTime.now())}. Everyone in it '
-                'sees your name and score.',
-            yes: 'Join',
-            onYes: () => doWithFriends(context, () => store.join(c)),
-            onNo: () => doWithFriends(context, () => store.leave(c)),
-          ),
-          gap,
-        ],
-        if (challenges.isEmpty)
-          _empty(
-            context,
-            friends.isEmpty
-                ? 'Add a friend below, then challenge them.'
-                : 'No challenges yet. Start one with your friends.',
-          )
+        if (duels.isEmpty)
+          _howItWorks(friends.isEmpty)
         else
-          for (final c in challenges) ...[
-            ChallengeCard(
-              key: ValueKey(c.id),
-              challenge: c,
+          for (final d in duels) ...[
+            DuelCard(
+              key: ValueKey(d.id),
+              duel: d,
               me: store.uid,
-              onLeave: () => _leave(context, c),
+              onSpin: () => _spin(context, d),
+              onEnd: () => _end(context, d),
             ),
             gap,
           ],
-        if (friends.isNotEmpty) ...[
-          if (challenges.isEmpty) gap,
-          FilledButton.icon(
-            onPressed: () => _newChallenge(context, friends),
-            icon: const Icon(Icons.add),
-            label: const Text('New challenge'),
-          ),
-        ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 16),
         Text('Friends', style: Theme.of(context).textTheme.titleLarge),
         gap,
         for (final f in friends) ...[
@@ -237,7 +224,15 @@ class ChallengesPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: kMuted),
+                if (store.duelWith(f) == null)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 14)),
+                    onPressed: () => _challenge(context, f),
+                    child: const Text('Challenge'),
+                  )
+                else
+                  const Icon(Icons.chevron_right, color: kMuted),
               ],
             ),
           ),
@@ -278,18 +273,26 @@ class ChallengesPage extends StatelessWidget {
     );
   }
 
-  Widget _empty(BuildContext context, String text) => Panel(
+  Widget _howItWorks(bool noFriends) => Panel(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const IconBadge(Icons.emoji_events, color: kOrange),
+            const IconBadge(Icons.casino, color: kOrange),
             const SizedBox(width: 14),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 16))),
+            Expanded(
+              child: Text(
+                '${noFriends ? 'Add a friend below, then challenge them.' : 'Challenge a friend below.'} '
+                'They spin a wheel that picks one goal for the week. Reach it '
+                'and beat them to win. Then you spin for the next week.',
+                style: const TextStyle(fontSize: 16, height: 1.4),
+              ),
+            ),
           ],
         ),
       );
 }
 
-/// A friend request or an invitation, with a yes and a no.
+/// A friend request, with a yes and a no.
 class _Question extends StatelessWidget {
   const _Question({
     required this.icon,
@@ -467,7 +470,8 @@ class _TurnOnState extends State<_TurnOn> {
               style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 6),
           const Text(
-            "See each other's workouts, and find out who lifts the most.",
+            "See each other's workouts, and spin the wheel for a one-on-one "
+            'challenge every week.',
             style: TextStyle(fontSize: 16),
           ),
           const SizedBox(height: 20),
@@ -492,8 +496,7 @@ class _TurnOnState extends State<_TurnOn> {
                     Icons.emoji_events,
                     kOrange,
                     'In a challenge',
-                    'Everyone in it sees your name and score, even if you '
-                        "aren't friends."),
+                    'Only the friend you are up against sees your score.'),
               ],
             ),
           ),

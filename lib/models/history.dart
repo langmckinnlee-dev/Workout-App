@@ -108,3 +108,22 @@ Exercise? lastLogged(Map<DateTime, List<Exercise>> workouts, String name) {
   }
   return null;
 }
+
+/// In how many exercises something in [now] beats the best from [before]. The
+/// first time an exercise is done doesn't count.
+int newRecords(List<Exercise> before, List<Exercise> now) {
+  final counted = <Exercise>[];
+  var records = 0;
+  for (final e in now) {
+    if (counted.any((c) => _comparable(c, e))) continue;
+    counted.add(e);
+    final old = personalBest(before, e);
+    final best = personalBest(now, e);
+    if (old == null || best == null) continue;
+    if (best.weight > old.weight ||
+        (best.weight == old.weight && best.reps > old.reps)) {
+      records++;
+    }
+  }
+  return records;
+}

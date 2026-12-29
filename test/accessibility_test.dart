@@ -3,14 +3,14 @@ import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/data/friends_store.dart';
 import 'package:flutter_application_1/legal/legal_text.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
-import 'package:flutter_application_1/models/challenge.dart';
+import 'package:flutter_application_1/models/duel.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/consent_page.dart';
 import 'package:flutter_application_1/screens/friend_page.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/legal_page.dart';
 import 'package:flutter_application_1/screens/login_page.dart';
-import 'package:flutter_application_1/screens/new_challenge_page.dart';
+import 'package:flutter_application_1/screens/wheel_page.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
 import 'package:flutter_application_1/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,16 +58,21 @@ void main() {
     name: 'Sam',
     status: FriendStatus.accepted,
   );
-  Challenge challenge(String id, List<String> joined) => Challenge(
-        id: id,
-        metric: ChallengeMetric.weight,
-        start: dayKey(today),
-        end: dayKey(today),
-        by: 'sam',
-        people: ['sam', 'me', 'kim'],
-        joined: joined,
-        names: {'sam': 'Sam', 'me': 'Alex', 'kim': 'Kim'},
-        scores: {'sam': 900, 'me': 1200},
+  DateTime day(int from) =>
+      DateTime(today.year, today.month, today.day + from);
+  // One that is going on, one that is over, and one that was just sent.
+  Duel duel(String other, int startedAgo) => Duel(
+        id: 'me_$other',
+        people: ['me', other],
+        names: {'me': 'Alex', other: other.toUpperCase()},
+        spinner: 'me',
+        round: 1,
+        goal: WeeklyGoal.legs,
+        target: 20,
+        start: day(-startedAgo),
+        end: day(6 - startedAgo),
+        until: day(7 - startedAgo),
+        scores: {'me': 21, other: 8},
       );
   void friends({bool on = true}) => FriendsStore.instance.show(
         name: on ? 'Alex' : null,
@@ -89,10 +94,16 @@ void main() {
             ),
           ],
         ],
-        challenges: [
+        duels: [
           if (on) ...[
-            challenge('a', ['sam', 'me']),
-            challenge('b', ['sam']),
+            duel('sam', 2),
+            duel('ana', 7),
+            const Duel(
+              id: 'bo_me',
+              people: ['bo', 'me'],
+              names: {'bo': 'Bo', 'me': 'Alex'},
+              spinner: 'me',
+            ),
           ],
         ],
       );
@@ -120,7 +131,9 @@ void main() {
     ('water', const HomeShell(), [find.text('Water')]),
     ('settings', const HomeShell(email: 'a@b.c'),
         [find.byTooltip('Settings')]),
-    ('new challenge', const NewChallengePage(friends: [sam]), []),
+    ('wheel',
+        WheelPage(friendName: 'Sam', spin: () async => WeeklyGoal.legs),
+        [find.text('Spin')]),
     ('friend',
         FriendPage(friend: sam, load: () async => store.workouts), []),
     ('workout', WorkoutPage(date: today), []),
