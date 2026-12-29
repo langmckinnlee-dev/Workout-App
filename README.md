@@ -17,6 +17,7 @@ with Flutter and Firebase.
 - Front and back body heatmap of 20 muscles for today, the last 7 days, the last
   30 days or all time, plus an estimate of how rested each muscle is
 - Tap a muscle for its weekly sets, the exercises that worked it and tips
+- A summary when you finish a workout, which you can copy to share
 - Badges for workouts, streaks, heavy lifts and trying new exercises
 - A suggestion for today: push, pull or legs, whichever has rested longest
 - Calendar of past workouts

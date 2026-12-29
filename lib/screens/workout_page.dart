@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/add_exercise_sheet.dart';
 import '../widgets/cardio_dialog.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/finish_sheet.dart';
 import '../widgets/friend_actions.dart';
 import '../widgets/progress_sheet.dart';
 import '../widgets/ui.dart';
@@ -84,6 +85,42 @@ class _WorkoutPageState extends State<WorkoutPage> {
     if (entry == null) return;
     _store.saveDistance(
         widget.date, exercise.id, bout.last, entry.meters, entry.unit);
+  }
+
+  /// Below the last exercise, once something is logged.
+  Widget _finishButton() => !_exercises.any((e) => e.isDone)
+      ? const SizedBox()
+      : Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: kGreen,
+              foregroundColor: Colors.black,
+            ),
+            onPressed: _finish,
+            icon: const Icon(Icons.flag),
+            label: Text(_isToday ? 'Finish workout' : 'See summary'),
+          ),
+        );
+
+  void _finish() {
+    final day = dayKey(widget.date);
+    final timer = _store.timer;
+    // A set or cardio that is still being timed goes on.
+    if (_timed && timer.isResting && !timer.isCardioPaused) timer.stop();
+    showFinishSheet(
+      context,
+      day: day,
+      exercises: _exercises,
+      before: [
+        for (final MapEntry(key: other, value: done) in _store.workouts.entries)
+          if (other.isBefore(day)) ...done,
+      ],
+      unsaved: [
+        for (final e in _exercises)
+          ..._store.drafts.of(day, e).where((d) => d.touched && !d.isBlank),
+      ].length,
+    );
   }
 
   Future<void> _saveRoutine() async {
@@ -184,8 +221,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     ? _EmptyWorkout(date: widget.date)
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 88),
-                        itemCount: exercises.length,
+                        itemCount: exercises.length + 1,
                         itemBuilder: (context, i) {
+                          if (i == exercises.length) return _finishButton();
                           final e = exercises[i];
                           return ExerciseCard(
                             // Keeps each card with its own exercise when

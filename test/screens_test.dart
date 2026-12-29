@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/data/friends_store.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
@@ -163,6 +164,37 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(store.routines, isEmpty);
+  });
+
+  testWidgets('finishing sums up the workout and copies it', (tester) async {
+    final before = DateTime(today.year, today.month, today.day - 3);
+    addTearDown(() => store.exercisesFor(before).clear());
+    store.exercisesFor(before).add(kPresetExercises
+        .firstWhere((p) => p.name == 'Bench Press')
+        .toExercise()
+      ..sets.add(SetEntry(weight: 125, reps: 10)));
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    await open(tester, WorkoutPage(date: today));
+    expect(find.text('Finish workout'), findsNothing); // nothing done yet
+
+    logBench();
+    await open(tester, const SizedBox());
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.text('Finish workout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nice work!'), findsOneWidget);
+    expect(find.text('A new personal best!'), findsOneWidget);
+    await tester.tap(find.text('Copy to share'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('Bench Press: 135 lb × 10'));
+    expect(find.text('Nice work!'), findsNothing);
   });
 
   testWidgets('a note comes back the next time', (tester) async {
