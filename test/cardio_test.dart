@@ -134,6 +134,41 @@ void main() {
     expect(run.sets, isEmpty);
   });
 
+  testWidgets('typed time is kept if the workout reloads meanwhile',
+      (tester) async {
+    await open(tester);
+    await tap(tester, button('Add time'));
+    await tester.enterText(find.byType(TextField), '20');
+    store.loadDays({
+      dayId(day): {
+        'exercises': [run.toMap()],
+      },
+    });
+    await tester.pump();
+    await tap(tester, button('Add'));
+    expect(store.exercisesFor(day).single.seconds, 1200);
+    expect(find.text('20:00 total'), findsOneWidget);
+  });
+
+  test('a saved day that cannot be read does not clear the others', () {
+    run.sets.add(SetEntry.time(600));
+    store.addWater(day, 3);
+    addTearDown(() => store.addWater(day, -3));
+    expect(
+      () => store.loadDays({
+        '2026-05-03': {'exercises': []},
+        dayId(day): {
+          'exercises': [
+            {'name': 'Running', 'sets': 'broken'},
+          ],
+        },
+      }),
+      throwsA(anything),
+    );
+    expect(store.exercisesFor(day), [run]);
+    expect(store.waterFor(day), 3);
+  });
+
   test('starting a set saves the cardio that was running', () {
     final cardio = SetDraft(
         cardioId: run.id, onFinished: (d) => store.saveTime(day, d));

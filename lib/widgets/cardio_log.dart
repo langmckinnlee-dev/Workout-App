@@ -19,7 +19,6 @@ class CardioLog extends StatelessWidget {
     required this.timer,
     required this.onTimed,
     required this.onDelete,
-    this.onChanged,
   });
 
   final Exercise exercise;
@@ -28,10 +27,9 @@ class CardioLog extends StatelessWidget {
   /// Null for past workouts, where times can only be typed in.
   final WorkoutTimer? timer;
 
-  /// Saves a stretch of time once the timer has filled it in.
+  /// Saves a stretch of time once it has been filled in.
   final void Function(SetDraft draft) onTimed;
   final void Function(int index) onDelete;
-  final VoidCallback? onChanged;
 
   void _start() {
     final draft = SetDraft(cardioId: exercise.id, onFinished: onTimed);
@@ -75,8 +73,8 @@ class CardioLog extends StatelessWidget {
       ),
     );
     if (minutes == null) return;
-    exercise.sets.add(SetEntry.time((minutes * 60).round()));
-    onChanged?.call();
+    onTimed(SetDraft(cardioId: exercise.id)
+      ..setSeconds = (minutes * 60).round());
   }
 
   Future<void> _delete(BuildContext context, int i) async {

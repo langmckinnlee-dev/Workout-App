@@ -98,24 +98,37 @@ class AppStore extends ChangeNotifier {
       notifyListeners();
     });
 
-    _daysSub = userDoc.collection('days').snapshots().listen((snap) {
-      _workouts.clear();
-      _water.clear();
-      for (final doc in snap.docs) {
-        final day = DateTime.parse(doc.id);
-        final data = doc.data();
-        final exercises = [
-          for (final (i, e)
-              in (data['exercises'] as List? ?? const []).indexed)
-            Exercise.fromMap(Map<String, dynamic>.from(e as Map), index: i),
-        ];
-        if (exercises.isNotEmpty) _workouts[day] = exercises;
-        final water = (data['water'] as num?)?.toInt() ?? 0;
-        if (water > 0) _water[day] = water;
-      }
-      loaded = true;
-      notifyListeners();
+    _daysSub = userDoc.collection('days').snapshots().listen(
+        (snap) => loadDays({for (final d in snap.docs) d.id: d.data()}));
+  }
+
+  /// Replaces every day with the saved ones, keyed by [dayId].
+  ///
+  /// Reads them all before replacing anything. If one can't be read, this
+  /// throws and what's on screen stays, so it can't be saved over as empty.
+  @visibleForTesting
+  void loadDays(Map<String, Map<String, dynamic>> days) {
+    final workouts = <DateTime, List<Exercise>>{};
+    final waters = <DateTime, int>{};
+    days.forEach((id, data) {
+      final day = DateTime.parse(id);
+      final exercises = [
+        for (final (i, e) in (data['exercises'] as List? ?? const []).indexed)
+          Exercise.fromMap(Map<String, dynamic>.from(e as Map), index: i),
+      ];
+      if (exercises.isNotEmpty) workouts[day] = exercises;
+      final water = (data['water'] as num?)?.toInt() ?? 0;
+      if (water > 0) waters[day] = water;
     });
+
+    _workouts
+      ..clear()
+      ..addAll(workouts);
+    _water
+      ..clear()
+      ..addAll(waters);
+    loaded = true;
+    notifyListeners();
   }
 
   // ---- workouts ----------------------------------------------------------
@@ -189,8 +202,8 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  /// Saves a stretch of cardio that [draft] timed. Looks the exercise up by id,
-  /// because its object may have been replaced since the timer started.
+  /// Saves a stretch of cardio, timed or typed in. Looks the exercise up by id,
+  /// because its object may have been replaced since [draft] was made.
   void saveTime(DateTime day, SetDraft draft) {
     final exercise =
         exercisesFor(day).where((e) => e.id == draft.cardioId).firstOrNull;

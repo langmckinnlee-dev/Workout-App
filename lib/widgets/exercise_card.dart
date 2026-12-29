@@ -44,7 +44,7 @@ class ExerciseCard extends StatefulWidget {
   /// Times sets and rests. Null hides the timer (for past workouts).
   final WorkoutTimer? timer;
 
-  /// Saves a stretch of cardio once the timer has filled it in.
+  /// Saves a stretch of cardio once its time has been filled in.
   final void Function(SetDraft draft)? onTimed;
 
   final void Function(int index) onDeleteSet;
@@ -497,7 +497,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 timer: widget.timer,
                 onTimed: widget.onTimed ?? (_) {},
                 onDelete: widget.onDeleteSet,
-                onChanged: widget.onChanged,
               )
             else ...[
               for (final (i, s) in exercise.sets.indexed) ...[
