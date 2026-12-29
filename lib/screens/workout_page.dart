@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
 import '../widgets/cardio_dialog.dart';
+import '../widgets/progress_sheet.dart';
 import '../widgets/ui.dart';
 import '../widgets/workout_timer_bar.dart';
 
@@ -57,6 +58,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void initState() {
     super.initState();
     _timed = _isToday;
+  }
+
+  void _showProgress(Exercise exercise) {
+    final sessions = _store.sessionsOf(exercise);
+    if (sessions.isNotEmpty) showProgressSheet(context, exercise, sessions);
   }
 
   /// Stops timing the cardio, then asks how far it was. Skipping that is fine,
@@ -140,6 +146,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             bodyWeight: _store.bodyWeight,
                             best: _store.personalBest(e),
                             last: _store.lastTime(e, widget.date),
+                            onShowProgress: () => _showProgress(e),
                             customEquipment: _store.customEquipment,
                             timer: _timed ? _store.timer : null,
                             onTimed: (draft) => _store.saveTime(date, draft),

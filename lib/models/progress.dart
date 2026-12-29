@@ -1,0 +1,84 @@
+import 'dart:math' as math;
+
+import 'cardio_effort.dart';
+import 'history.dart';
+import 'workout.dart';
+
+/// What the progress chart can show for an exercise.
+enum ProgressMetric {
+  weight('Heaviest'),
+  reps('Most reps'),
+  volume('Total'),
+  time('Time'),
+  distance('Distance');
+
+  const ProgressMetric(this.label);
+
+  final String label;
+
+  /// The number to draw for one session: pounds, reps, minutes, or the
+  /// exercise's distance unit.
+  double valueOf(Exercise exercise, List<SetEntry> sets) => switch (this) {
+        weight => heaviest(sets)?.weight ?? 0,
+        reps => sets.fold(
+            0, (most, s) => math.max(most, math.max(s.reps, s.rightReps ?? 0).toDouble())),
+        volume => sets.fold(0, (sum, s) => sum + s.volume),
+        time => sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0)) / 60,
+        distance => sets.fold(0.0, (sum, s) => sum + (s.meters ?? 0)) /
+            distanceUnitOf(exercise).inMeters,
+      };
+
+  /// A value with its unit, e.g. "185 lb".
+  String format(Exercise exercise, double value) => switch (this) {
+        weight => '${_short(value)} lb',
+        volume => '${formatNumber(value)} lb',
+        reps => '${_short(value)} rep${value == 1 ? '' : 's'}',
+        time => '${formatSeconds((value * 60).round())} min',
+        distance => '${_short(value)} ${distanceUnitOf(exercise).label}',
+      };
+
+  /// A round number for the side of the chart.
+  String formatTick(double value) =>
+      value >= 1000 ? formatNumber(value) : _short(value);
+
+  static String _short(double value) =>
+      formatWeight(double.parse(value.toStringAsFixed(2)));
+}
+
+/// The metrics that say something about [exercise], the best one first.
+List<ProgressMetric> metricsFor(Exercise exercise, List<Session> sessions) {
+  bool any(ProgressMetric m) =>
+      sessions.any((s) => m.valueOf(exercise, s.sets) > 0);
+  if (exercise.isTimed) {
+    return [
+      ProgressMetric.time,
+      if (any(ProgressMetric.distance)) ProgressMetric.distance,
+    ];
+  }
+  final weighted = any(ProgressMetric.weight);
+  return [
+    if (weighted) ProgressMetric.weight,
+    if (exercise.bodyweight || !weighted) ProgressMetric.reps,
+    if (any(ProgressMetric.volume)) ProgressMetric.volume,
+  ];
+}
+
+/// Three to six round numbers that [values] fit between, lowest first.
+List<double> chartTicks(Iterable<double> values) {
+  final low = values.reduce(math.min);
+  final high = values.reduce(math.max);
+  final span = high > low ? high - low : math.max(high * 0.2, 1);
+  final power =
+      math.pow(10, (math.log(span / 3) / math.ln10).floor()).toDouble();
+  final step = [1, 2, 5, 10].map((n) => n * power).firstWhere(
+        (s) => s * 3 >= span * 0.999,
+        orElse: () => 10 * power,
+      );
+  var first = (low / step + 1e-9).floor();
+  var last = (high / step - 1e-9).ceil();
+  while (last - first < 2) {
+    last++;
+    if (last - first < 2 && first > 0) first--;
+  }
+  return [for (var i = first; i <= last; i++) i * step];
+}

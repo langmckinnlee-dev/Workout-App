@@ -45,7 +45,7 @@ SetNumbers? readSet(SetDraft draft,
 }
 
 /// The weight and reps boxes of one set, with a line for each side if
-/// [bothSides]. Suggested numbers are gray, and typing replaces them.
+/// [bothSides]. The first tap selects what is there, so typing replaces it.
 class SetFields extends StatelessWidget {
   const SetFields({
     super.key,
@@ -53,9 +53,14 @@ class SetFields extends StatelessWidget {
     required this.bodyweight,
     required this.bothSides,
     required this.onChanged,
+    this.suggested = true,
   });
 
   final SetDraft draft;
+
+  /// Shows numbers in gray until the user changes something, because they are
+  /// only a suggestion.
+  final bool suggested;
   final bool bodyweight;
   final bool bothSides;
 
@@ -92,7 +97,7 @@ class SetFields extends StatelessWidget {
           controller: c,
           keyboardType: TextInputType.numberWithOptions(decimal: decimal),
           style: TextStyle(
-            color: draft.touched ? Colors.white : kMuted,
+            color: draft.touched || !suggested ? Colors.white : kMuted,
             fontSize: 18,
             fontWeight: FontWeight.w700,
           ),
@@ -166,6 +171,7 @@ class _EditSetDialogState extends State<_EditSetDialog> {
       scrollable: true,
       content: SetFields(
         draft: _draft,
+        suggested: false,
         bodyweight: widget.bodyweight,
         bothSides: widget.set.isUnilateral,
         onChanged: () => setState(() {}),

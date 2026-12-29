@@ -249,6 +249,10 @@ class AppStore extends ChangeNotifier {
   history.Session? lastTime(Exercise exercise, DateTime day) =>
       history.lastTime(_workouts, exercise, day);
 
+  /// Every day [exercise] was done with the same equipment, oldest first.
+  List<history.Session> sessionsOf(Exercise exercise) =>
+      history.sessionsOf(_workouts, exercise);
+
   /// The most recent exercise with this name.
   Exercise? lastLogged(String name) => history.lastLogged(_workouts, name);
 

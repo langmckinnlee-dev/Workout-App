@@ -62,20 +62,25 @@ String setsText(Exercise exercise, List<SetEntry> sets) {
 /// weight is what was added. Either side of a unilateral set can be the best.
 ({double weight, int reps})? personalBest(
     Iterable<Exercise> history, Exercise exercise) {
+  return heaviest([
+    for (final e in history)
+      if (_comparable(e, exercise)) ...e.sets,
+  ]);
+}
+
+/// The heaviest side of any of [sets] with at least one rep.
+({double weight, int reps})? heaviest(Iterable<SetEntry> sets) {
   ({double weight, int reps})? best;
-  for (final e in history) {
-    if (!_comparable(e, exercise)) continue;
-    for (final s in e.sets) {
-      for (final (weight, reps) in [
-        (s.weight, s.reps),
-        (s.rightWeight ?? 0.0, s.rightReps ?? 0),
-      ]) {
-        if (reps <= 0) continue; // a failed attempt, or no right side
-        if (best == null ||
-            weight > best.weight ||
-            (weight == best.weight && reps > best.reps)) {
-          best = (weight: weight, reps: reps);
-        }
+  for (final s in sets) {
+    for (final (weight, reps) in [
+      (s.weight, s.reps),
+      (s.rightWeight ?? 0.0, s.rightReps ?? 0),
+    ]) {
+      if (reps <= 0) continue; // a failed attempt, or no right side
+      if (best == null ||
+          weight > best.weight ||
+          (weight == best.weight && reps > best.reps)) {
+        best = (weight: weight, reps: reps);
       }
     }
   }

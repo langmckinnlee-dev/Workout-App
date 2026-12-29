@@ -29,7 +29,13 @@ void main() {
         ..sets.add(SetEntry.time(750, meters: 2000)))
       ..add(preset('Back Squat').toExercise()
         ..sets.add(SetEntry(weight: 205, reps: 8)));
+    // Done before, so there is a last time and a line to draw.
+    final before = store.exercisesFor(today.subtract(const Duration(days: 7)))
+      ..clear()
+      ..add(preset('Back Squat').toExercise()
+        ..sets.add(SetEntry(weight: 185, reps: 8)));
     addTearDown(store.exercisesFor(today).clear);
+    addTearDown(before.clear);
     tester.view.physicalSize = const Size(520, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -56,6 +62,9 @@ void main() {
     ('add exercise', WorkoutPage(date: today), [add]),
     ('custom', WorkoutPage(date: today), [add, find.text('Custom exercise')]),
     ('add time', WorkoutPage(date: today), [find.text('Add time')]),
+    ('edit set', WorkoutPage(date: today), [find.text('205 lb × 8')]),
+    ('progress', WorkoutPage(date: today),
+        [find.text('Personal best: 205 lb × 8')]),
   ]) {
     testWidgets('$name is readable and labeled', (tester) async {
       final semantics = tester.ensureSemantics();

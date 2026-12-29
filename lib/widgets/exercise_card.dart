@@ -24,6 +24,7 @@ class ExerciseCard extends StatefulWidget {
     this.bodyWeight,
     this.best,
     this.last,
+    this.onShowProgress,
     this.customEquipment = const [],
     this.timer,
     this.onTimed,
@@ -46,6 +47,9 @@ class ExerciseCard extends StatefulWidget {
 
   /// What was done last time with this equipment, if there was a last time.
   final Session? last;
+
+  /// Opens the chart of this exercise.
+  final VoidCallback? onShowProgress;
 
   /// Equipment names the user has typed before, offered in the menu.
   final List<String> customEquipment;
@@ -557,6 +561,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(),
+            if (widget.best != null || widget.last != null) _history(),
             const SizedBox(height: 4),
             if (exercise.isTimed)
               CardioLog(
@@ -589,9 +594,58 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  Widget _header() {
-    final best = widget.best;
+  /// The best and the last time, which open the progress chart.
+  Widget _history() {
     final equipment = exercise.equipmentName;
+    const style = TextStyle(color: kMuted, fontSize: 13, height: 1.45);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Tooltip(
+        message: 'See progress',
+        child: Material(
+          color: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: kLine),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onShowProgress,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.show_chart, color: kBlue, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.best case final best?)
+                          Text(
+                            'Personal best'
+                            '${equipment == null ? '' : ' ($equipment)'}'
+                            ': ${exercise.loadText(best.weight)}'
+                            ' × ${best.reps}',
+                            style: style,
+                          ),
+                        if (widget.last case final last?)
+                          Text('Last time: ${setsText(exercise, last.sets)}',
+                              style: style),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: kMuted, size: 20),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -625,18 +679,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 style: const TextStyle(
                     color: kGreen, fontWeight: FontWeight.w600),
               ),
-              if (best != null)
-                Text(
-                  'Personal best'
-                  '${equipment == null ? '' : ' ($equipment)'}'
-                  ': ${exercise.loadText(best.weight)} × ${best.reps}',
-                  style: const TextStyle(color: kMuted, fontSize: 13),
-                ),
-              if (widget.last case final last?)
-                Text(
-                  'Last time: ${setsText(exercise, last.sets)}',
-                  style: const TextStyle(color: kMuted, fontSize: 13),
-                ),
             ],
           ),
         ),
