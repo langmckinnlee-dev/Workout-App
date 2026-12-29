@@ -61,6 +61,9 @@ class AppStore extends ChangeNotifier {
     /// Lowercased names of "Your exercises" the user removed from the picker.
   final Set<String> hiddenExercises = {};
 
+  /// The user's saved routines, A to Z.
+  List<Routine> routines = const [];
+
   /// Picker edits, keyed by the lowercased ORIGINAL exercise name.
   final Map<String, Map<String, dynamic>> exerciseEdits = {};
 
@@ -108,6 +111,7 @@ class AppStore extends ChangeNotifier {
     bodyWeight = null;
     hiddenExercises.clear();
     exerciseEdits.clear();
+    routines = const [];
     loaded = false;
     _consentVersion = null;
     _uid = uid;
@@ -130,6 +134,11 @@ class AppStore extends ChangeNotifier {
       final edits = data?['exerciseEdits'] as Map? ?? const {};
       edits.forEach((k, v) =>
           exerciseEdits[k as String] = Map<String, dynamic>.from(v as Map));
+
+      _setRoutines([
+        for (final r in (data?['routines'] as List?) ?? const [])
+          ?Routine.fromMap(r),
+      ]);
 
       final consent = data?['consent'] as Map?;
       _consentVersion = (consent?['version'] as num?)?.toInt() ?? 0;
@@ -203,6 +212,7 @@ class AppStore extends ChangeNotifier {
       'agreedToTermsVersion': _consentVersion,
       'hiddenExercises': hiddenExercises.toList(),
       'exerciseEdits': exerciseEdits,
+      'routines': [for (final r in routines) r.toMap()],
       'friendsAndChallenges': ?friends,
       'days': {
         for (final day in days)
@@ -301,6 +311,27 @@ class AppStore extends ChangeNotifier {
     final into = exercisesFor(day);
     into.addAll(missingFrom(into, exercises));
     saveDay(day);
+  }
+
+  void _setRoutines(List<Routine> all) => routines = all
+    ..sort((a, b) => Routine.keyOf(a.name).compareTo(Routine.keyOf(b.name)));
+
+  /// Saves [exercises] as a routine. It replaces one with the same name.
+  void saveRoutine(String name, Iterable<Exercise> exercises) =>
+      _changeRoutines(name, Routine(name.trim(), missingFrom([], exercises)));
+
+  void deleteRoutine(Routine routine) => _changeRoutines(routine.name, null);
+
+  void _changeRoutines(String name, Routine? routine) {
+    _setRoutines([
+      for (final r in routines)
+        if (Routine.keyOf(r.name) != Routine.keyOf(name)) r,
+      ?routine,
+    ]);
+    notifyListeners();
+    _userDoc?.set({
+      'routines': [for (final r in routines) r.toMap()],
+    }, SetOptions(merge: true));
   }
 
   /// Saves a stretch of cardio, timed or typed in. Looks the exercise up by id,

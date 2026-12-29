@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
 import '../widgets/cardio_dialog.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/friend_actions.dart';
 import '../widgets/progress_sheet.dart';
 import '../widgets/ui.dart';
 import '../widgets/workout_timer_bar.dart';
@@ -83,6 +85,25 @@ class _WorkoutPageState extends State<WorkoutPage> {
         widget.date, exercise.id, bout.last, entry.meters, entry.unit);
   }
 
+  Future<void> _saveRoutine() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await askForText(
+      context,
+      title: 'Save as routine',
+      help: 'Next time, start with these ${_exercises.length} exercises in one '
+          'tap. Using the name of another routine replaces it.',
+      label: 'Name',
+      button: 'Save',
+      initial: typeLabel(workoutTypes(_exercises)),
+      maxLength: 30,
+      onDone: (name) async => _store.saveRoutine(name, _exercises),
+    );
+    if (saved) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Saved. You can pick it on any empty workout.')));
+    }
+  }
+
   /// Adds these exercises to today's workout and opens it.
   void _repeatToday() {
     final today = DateTime.now();
@@ -107,6 +128,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
           appBar: PageAppBar(
               _isToday ? "Today's workout" : shortDate(widget.date),
               actions: [
+                if (exercises.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    tooltip: 'Save as routine',
+                    onPressed: _saveRoutine,
+                  ),
                 if (!_isToday && exercises.isNotEmpty)
                   IconButton(
                     icon: const Icon(Icons.replay),
@@ -206,6 +233,22 @@ class _EmptyWorkout extends StatelessWidget {
 
   final DateTime date;
 
+  Future<void> _delete(BuildContext context, Routine routine) async {
+    final count = routine.exercises.length;
+    final ok = await confirmDelete(
+      context,
+      title: 'Delete this routine?',
+      item: DeleteItem(
+        icon: Icons.bookmark,
+        color: kBlue,
+        name: routine.name,
+        details: '$count exercise${count == 1 ? '' : 's'}',
+      ),
+      message: 'Workouts you did with it stay.',
+    );
+    if (ok) AppStore.instance.deleteRoutine(routine);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = AppStore.instance;
@@ -229,6 +272,19 @@ class _EmptyWorkout extends StatelessWidget {
               ),
             ],
           ),
+          if (store.routines.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Text('Your routines',
+                style: Theme.of(context).textTheme.titleLarge),
+          ],
+          for (final r in store.routines)
+            _StartFrom(
+              icon: Icons.bookmark,
+              title: r.name,
+              exercises: r.exercises,
+              onTap: () => store.addAgain(date, r.exercises),
+              onDelete: () => _delete(context, r),
+            ),
           if (days.isNotEmpty) ...[
             const SizedBox(height: 28),
             Text('Or do one again',
@@ -251,13 +307,17 @@ class _EmptyWorkout extends StatelessWidget {
 class _StartFrom extends StatelessWidget {
   const _StartFrom({
     required this.title,
-    required this.detail,
     required this.exercises,
     required this.onTap,
+    this.icon = Icons.replay,
+    this.detail,
+    this.onDelete,
   });
 
+  final IconData icon;
   final String title;
-  final String detail;
+  final String? detail;
+  final VoidCallback? onDelete;
   final List<Exercise> exercises;
   final VoidCallback onTap;
 
@@ -269,7 +329,7 @@ class _StartFrom extends StatelessWidget {
           onTap: onTap,
           child: Row(
             children: [
-              const IconBadge(Icons.replay),
+              IconBadge(icon),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -280,10 +340,17 @@ class _StartFrom extends StatelessWidget {
                             fontSize: 17, fontWeight: FontWeight.w800)),
                     Text(exercises.map((e) => e.name).join(', '),
                         maxLines: 2, overflow: TextOverflow.ellipsis),
-                    Text(detail, style: const TextStyle(color: kMuted)),
+                    if (detail != null)
+                      Text(detail!, style: const TextStyle(color: kMuted)),
                   ],
                 ),
               ),
+              if (onDelete != null)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: kMuted),
+                  tooltip: 'Delete routine',
+                  onPressed: onDelete,
+                ),
             ],
           ),
         ),

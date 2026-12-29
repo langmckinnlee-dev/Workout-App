@@ -43,3 +43,34 @@ List<Exercise> missingFrom(List<Exercise> into, Iterable<Exercise> from) {
       if (have.add(_key(e))) again(e),
   ];
 }
+
+/// A list of exercises the user saved to do more often, e.g. "Leg day".
+class Routine {
+  const Routine(this.name, this.exercises);
+
+  final String name;
+
+  /// Without sets.
+  final List<Exercise> exercises;
+
+  /// Two routines can't have the same name.
+  static String keyOf(String name) => name.trim().toLowerCase();
+
+  Map<String, dynamic> toMap() => {
+        'name': name,
+        'exercises': [for (final e in exercises) e.toMap()],
+      };
+
+  /// Null if it can't be read, e.g. because it's from a newer version.
+  static Routine? fromMap(Object? m) {
+    try {
+      final map = m as Map;
+      return Routine(map['name'] as String, [
+        for (final e in map['exercises'] as List)
+          Exercise.fromMap(Map<String, dynamic>.from(e as Map)),
+      ]);
+    } catch (_) {
+      return null;
+    }
+  }
+}

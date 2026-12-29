@@ -2,6 +2,7 @@ import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/data/friends_store.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
 import 'package:flutter_application_1/models/muscle_group.dart';
+import 'package:flutter_application_1/models/routine.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
@@ -125,6 +126,43 @@ void main() {
     expect(find.text("Today's workout"), findsOneWidget);
     expect([for (final e in now) e.name], ['Bench Press', 'Barbell Row']);
     expect(store.exercisesFor(before).first.sets, hasLength(1));
+  });
+
+  testWidgets('a workout can be saved as a routine and used again',
+      (tester) async {
+    logBench();
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.byTooltip('Save as routine'));
+    await tester.pumpAndSettle();
+    expect(find.text('Push'), findsOneWidget); // a suggested name
+    await tester.enterText(find.byType(TextField).last, 'Chest night');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final routine = store.routines.single;
+    expect(routine.exercises.single.sets, isEmpty);
+    expect(Routine.fromMap(routine.toMap())!.toMap(), routine.toMap());
+    expect(Routine.fromMap({'name': 3}), isNull);
+    expect(store.exportData(), contains('Chest night'));
+    store.saveRoutine('CHEST NIGHT', routine.exercises); // replaces it
+    expect(store.routines, hasLength(1));
+
+    store.exercisesFor(today).clear();
+    await open(tester, const SizedBox());
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.text('CHEST NIGHT'));
+    await tester.pumpAndSettle();
+    expect(store.exercisesFor(today).single.name, 'Bench Press');
+
+    store.exercisesFor(today).clear();
+    await open(tester, const SizedBox());
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.byTooltip('Delete routine'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(store.routines, isEmpty);
   });
 
   testWidgets('the plus button waits until the workouts have loaded',

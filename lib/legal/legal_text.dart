@@ -62,8 +62,8 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
       '- What you log: exercises, sets, weights, reps, times, distances, how '
           'hard it felt, and glasses of water.',
       '- Your body weight, only if you enter it.',
-      '- Your settings, your custom exercises, and when you agreed to this '
-          'policy.',
+      '- Your settings, routines and custom exercises, and when you agreed to '
+          'this policy.',
       '- If you turn on sharing: the name you choose, your friend code, who '
           'your friends are, and your challenges and scores.',
       'LiftLog does not ask for your location, contacts, photos or payment '
