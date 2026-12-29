@@ -124,8 +124,8 @@ class ChallengesPage extends StatelessWidget {
   void _addFriend(BuildContext context) => askForText(
         context,
         title: 'Add a friend',
-        help: "Ask them for their code. It's on this page in their app. Once "
-            "they accept, you can see each other's workouts.",
+        help: "Type their code, or paste their whole invitation. Once they "
+            "accept, you can see each other's workouts.",
         label: 'Friend code',
         button: 'Add',
         capitalization: TextCapitalization.characters,
@@ -381,9 +381,10 @@ class _MyCode extends StatelessWidget {
 
   Future<void> _copy(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(ClipboardData(text: FriendsStore.showCode(code)));
-    messenger.showSnackBar(
-        const SnackBar(content: Text('Copied. Send it to your friend.')));
+    await Clipboard.setData(ClipboardData(text: FriendsStore.invitation(code)));
+    messenger.showSnackBar(const SnackBar(
+        content: Text('Invitation copied. Paste it in a message to your '
+            'friend.')));
   }
 
   @override
@@ -423,6 +424,12 @@ class _MyCode extends StatelessWidget {
               onPressed: onAdd,
               icon: const Icon(Icons.person_add),
               label: const Text('Add a friend'),
+            ),
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: () => _copy(context),
+              icon: const Icon(Icons.send, size: 18),
+              label: const Text('Copy an invitation'),
             ),
           ],
         ),

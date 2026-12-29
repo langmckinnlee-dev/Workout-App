@@ -243,8 +243,18 @@ class FriendsStore extends ChangeNotifier {
   static String showCode(String code) =>
       code.length == 8 ? '${code.substring(0, 4)}-${code.substring(4)}' : code;
 
+  /// Reads a code however it was typed, also if the whole [invitation] was
+  /// pasted.
   static String cleanCode(String typed) =>
-      typed.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+      (RegExp(r'\b[A-Z0-9]{4}-[A-Z0-9]{4}\b').stringMatch(typed) ?? typed)
+          .toUpperCase()
+          .replaceAll(RegExp('[^A-Z0-9]'), '');
+
+  /// A message that tells a friend what to do with the code.
+  static String invitation(String code) =>
+      'Add me on LiftLog so we can challenge each other! My friend code is '
+      '${showCode(code)}. Sign in at https://liftlog-lang-2026.web.app, open '
+      'Challenges and tap "Add a friend".';
 
   Future<void> turnOn(String name) => _setMe(name, _newCode());
 

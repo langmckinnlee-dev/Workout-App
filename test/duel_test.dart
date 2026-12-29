@@ -233,6 +233,8 @@ void main() {
   test('codes can be typed with spaces or dashes', () {
     expect(FriendsStore.showCode('ABCD2345'), 'ABCD-2345');
     expect(FriendsStore.cleanCode(' abcd-23 45'), 'ABCD2345');
+    expect(FriendsStore.cleanCode(FriendsStore.invitation('ABCD2345')),
+        'ABCD2345');
   });
 
   group('screens', () {
