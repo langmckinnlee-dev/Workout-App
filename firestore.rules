@@ -95,12 +95,26 @@ service cloud.firestore {
         let score = old.scores.get(uid, 0);
         return old.round > 0 && score >= old.target && score > theirs ? 1 : 0;
       }
+      function pastWeek(old) {
+        return {
+          'round': old.round, 'goal': old.goal, 'target': old.target, 'end': old.end,
+          'scores': old.scores, 'gaveUp': old.get('gaveUp', '')
+        };
+      }
+      // The history can only get the week that just ended added, as it was. App
+      // versions from before the history leave it alone.
+      function keepsHistory(d, old) {
+        let before = old.get('history', []);
+        return d.get('history', []) == before
+          || (old.round > 0 && d.history == before.concat([pastWeek(old)]));
+      }
       // Only the person whose turn it is can spin, and only once the week is over.
       // If they don't for 3 days, both can.
       function isSpin() {
         let d = request.resource.data;
         let old = resource.data;
-        return d.diff(old).affectedKeys().hasOnly(['spinner', 'round', 'goal', 'target', 'start', 'end', 'until', 'scores', 'wins', 'gaveUp'])
+        return d.diff(old).affectedKeys().hasOnly(['spinner', 'round', 'goal', 'target', 'start', 'end', 'until', 'scores', 'wins', 'gaveUp', 'history'])
+          && keepsHistory(d, old)
           && (old.spinner == me() || (old.round > 0 && request.time >= old.until + duration.value(3, 'd')))
           && d.spinner == other(old.people) && !('gaveUp' in d)
           && (old.round == 0 || request.time >= old.until || 'gaveUp' in old)

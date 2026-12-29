@@ -187,8 +187,9 @@ class FriendsStore extends ChangeNotifier {
     logChanged();
   }
 
-  static Duel? _readDuel(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  static Duel? _readDuel(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
+    if (data == null) return null;
     final until = data['until'];
     return Duel.fromMap(doc.id,
         {...data, 'until': until is Timestamp ? until.toDate() : null});
@@ -426,19 +427,38 @@ class FriendsStore extends ChangeNotifier {
     final now = DateTime.now();
     final start = dayKey(now);
     final end = DateTime(now.year, now.month, now.day + 6);
-    await _duelDoc(duel.id).update({
-      'spinner': duel.otherThan(uid),
-      'round': duel.round + 1,
-      'goal': goal.name,
-      'target': goal.target,
-      'start': dayId(start),
-      'end': dayId(end),
-      'until': DateTime(now.year, now.month, now.day + 7),
-      'scores': {uid: goal.scoreOf(_log(uid) ?? const {}, start, end)},
-      'wins': {
-        for (final p in duel.people) p: duel.winsOf(p, withThisWeek: true),
-      },
-      'gaveUp': FieldValue.delete(),
+    final ref = _duelDoc(duel.id);
+    // The last scores may have changed a moment ago, so read them again.
+    await _db.runTransaction((change) async {
+      final doc = await change.get(ref);
+      final old = doc.data();
+      final last = _readDuel(doc);
+      if (old == null || last == null) {
+        throw const FriendsException('This challenge is gone.');
+      }
+      change.update(ref, {
+        'spinner': duel.otherThan(uid),
+        'round': duel.round + 1,
+        'goal': goal.name,
+        'target': goal.target,
+        'start': dayId(start),
+        'end': dayId(end),
+        'until': DateTime(now.year, now.month, now.day + 7),
+        'scores': {uid: goal.scoreOf(_log(uid) ?? const {}, start, end)},
+        'wins': {
+          for (final p in duel.people) p: last.winsOf(p, withThisWeek: true),
+        },
+        'gaveUp': FieldValue.delete(),
+        if (last.hasStarted)
+          'history': [
+            ...(old['history'] as List?) ?? const [],
+            {
+              for (final key in const ['round', 'goal', 'target', 'end', 'scores'])
+                key: old[key],
+              'gaveUp': old['gaveUp'] ?? '',
+            },
+          ],
+      });
     });
     return goal;
   }

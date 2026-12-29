@@ -7,6 +7,7 @@ import '../models/workout.dart';
 import '../theme.dart';
 import 'friend_actions.dart';
 import 'goal_wheel.dart';
+import 'past_weeks_sheet.dart';
 import 'ui.dart';
 
 /// The weekly challenges with one friend: the running score, and an invitation,
@@ -119,7 +120,7 @@ class DuelCard extends StatelessWidget {
             ],
             if (over) ...[
               const SizedBox(height: 16),
-              Text(_result(name),
+              Text(duel.resultFor(me),
                   style: const TextStyle(
                       color: kOrange,
                       fontSize: 18,
@@ -144,6 +145,12 @@ class DuelCard extends StatelessWidget {
               ),
             ],
           ],
+          if (duel.history.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => showPastWeeks(context, duel, me),
+              icon: const Icon(Icons.history, size: 18),
+              label: const Text('Past weeks'),
+            ),
           if (myTurn) ...[
             const SizedBox(height: 16),
             Row(
@@ -251,16 +258,5 @@ class DuelCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _result(String name) {
-    final winner = duel.winner;
-    if (duel.gaveUp == me) return 'You gave up. $name won the week';
-    if (duel.gaveUp != null) return '$name gave up. You won the week!';
-    if (winner == me) return 'You won the week!';
-    if (winner != null) return '$name won the week';
-    return duel.people.any(duel.completed)
-        ? "It's a tie"
-        : 'Nobody reached the goal';
   }
 }

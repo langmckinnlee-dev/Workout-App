@@ -162,6 +162,7 @@ class Duel {
     this.scores = const {},
     this.wins = const {},
     this.gaveUp,
+    this.history = const [],
   });
 
   /// The same as the id of their friendship.
@@ -192,6 +193,10 @@ class Duel {
 
   /// The id of who gave up this week, or null.
   final String? gaveUp;
+
+  /// The weeks before this one, oldest first. Empty for challenges from before
+  /// they were kept.
+  final List<Duel> history;
 
   bool get hasStarted => goal != null;
 
@@ -246,6 +251,16 @@ class Duel {
   String _more(double score) =>
       goal!.format(score.ceilToDouble()).replaceFirst(' ', ' more ');
 
+  /// How the week ended, told to [me].
+  String resultFor(String me) {
+    final name = nameOf(otherThan(me));
+    if (gaveUp == me) return 'You gave up. $name won the week';
+    if (gaveUp != null) return '$name gave up. You won the week!';
+    if (winner == me) return 'You won the week!';
+    if (winner != null) return '$name won the week';
+    return people.any(completed) ? "It's a tie" : 'Nobody reached the goal';
+  }
+
   /// Weeks won, with this one if it's over.
   int winsOf(String uid, {required bool withThisWeek}) =>
       (wins[uid] ?? 0) + (withThisWeek && winner == uid ? 1 : 0);
@@ -286,7 +301,14 @@ class Duel {
           for (final MapEntry(:key, :value) in (m['wins'] as Map).entries)
             key as String: (value as num).toInt(),
         },
-        gaveUp: m['gaveUp'] as String?,
+        gaveUp: switch (m['gaveUp']) {
+          final String who when who.isNotEmpty => who,
+          _ => null,
+        },
+        history: [
+          for (final week in (m['history'] as List?) ?? const [])
+            ?_pastWeek(id, m, week as Map),
+        ],
       );
       final complete = [duel.start, duel.end, duel.until]
           .every((d) => (d != null) == duel.hasStarted);
@@ -296,6 +318,21 @@ class Duel {
     }
   }
 
+  static Duel? _pastWeek(String id, Map<String, dynamic> now, Map week) {
+    final end = DateTime.tryParse('${week['end']}');
+    if (end == null) return null;
+    return fromMap(id, {
+      'people': now['people'],
+      'names': now['names'],
+      'spinner': now['spinner'],
+      'wins': const {},
+      ...week,
+      'start': dayId(DateTime(end.year, end.month, end.day - 6)),
+      'until': DateTime(end.year, end.month, end.day + 1),
+    });
+  }
+
+  /// Without the history, which only spinning adds to.
   Map<String, dynamic> toMap() => {
         'people': people,
         'names': names,

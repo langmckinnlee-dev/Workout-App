@@ -334,6 +334,32 @@ void main() {
       expect(find.text('Give up this week'), findsOneWidget);
     });
 
+    testWidgets('past weeks say how each one ended', (tester) async {
+      Map<String, Object> week(int round, Map<String, num> scores,
+              [String gaveUp = '']) =>
+          {
+            'round': round, 'goal': 'legs', 'target': 10, //
+            'end': dayId(ago(30 - 7 * round)), 'scores': scores,
+            'gaveUp': gaveUp,
+          };
+      final d = Duel.fromMap('me_sam', {
+        ...duel(WeeklyGoal.core).toMap(),
+        'history': [
+          week(1, {'me': 12, 'sam': 9}),
+          week(2, {'me': 12}, 'me'),
+          {...week(2, {}), 'goal': 'from the future'},
+        ],
+      })!;
+      expect([for (final w in d.history) w.winner], ['me', 'sam']);
+      store.show(name: 'Alex', code: 'ABCD2345', duels: [d]);
+      await open(tester, const ChallengesPage());
+      await tester.tap(find.text('Past weeks'));
+      await tester.pumpAndSettle();
+      expect(find.text('You won the week!'), findsOneWidget);
+      expect(find.text('You gave up. Sam won the week'), findsOneWidget);
+      expect(find.text('You 12 sets · Sam 9 sets'), findsOneWidget);
+    });
+
     testWidgets('explains every goal on the wheel', (tester) async {
       store.show(name: 'Alex', code: 'ABCD2345');
       await open(tester, const ChallengesPage());
