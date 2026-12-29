@@ -4,13 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/set_drafts.dart';
 import '../data/workout_timer.dart';
+import '../models/cardio_effort.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import 'cardio_dialog.dart';
 import 'confirm_dialog.dart';
 
-/// Logs a cardio exercise by time. Each stretch between two pauses is saved as
-/// soon as it ends. It belongs inside something that rebuilds when [timer]
-/// changes.
+/// Logs a cardio exercise by time and distance. Each stretch between two pauses
+/// is saved as soon as it ends. It belongs inside something that rebuilds when
+/// [timer] changes.
 class CardioLog extends StatelessWidget {
   const CardioLog({
     super.key,
@@ -18,6 +20,8 @@ class CardioLog extends StatelessWidget {
     required this.drafts,
     required this.timer,
     required this.onTimed,
+    required this.onDistance,
+    required this.onFinish,
     required this.onDelete,
   });
 
@@ -29,6 +33,12 @@ class CardioLog extends StatelessWidget {
 
   /// Saves a stretch of time once it has been filled in.
   final void Function(SetDraft draft) onTimed;
+
+  /// Saves how far the go that ended with the stretch at [index] was.
+  final void Function(int index, double? meters, DistanceUnit unit) onDistance;
+
+  /// Ends the cardio that is running or paused.
+  final VoidCallback onFinish;
   final void Function(int index) onDelete;
 
   void _start() {
@@ -39,42 +49,18 @@ class CardioLog extends StatelessWidget {
 
   /// For time that wasn't tracked with the timer.
   Future<void> _addTime(BuildContext context) async {
-    var text = '';
-    final minutes = await showDialog<double>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final typed = double.tryParse(text.trim());
-          final valid =
-              typed != null && typed * 60 >= 1 && typed <= 24 * 60;
-          return AlertDialog(
-            title: const Text('Add time'),
-            content: TextFormField(
-              autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Minutes'),
-              onChanged: (v) => setDialogState(() => text = v),
-              onFieldSubmitted: (_) =>
-                  valid ? Navigator.pop(ctx, typed) : null,
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: valid ? () => Navigator.pop(ctx, typed) : null,
-                child: const Text('Add'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (minutes == null) return;
+    final entry = await showCardioDialog(context, exercise);
+    if (entry == null) return;
     onTimed(SetDraft(cardioId: exercise.id)
-      ..setSeconds = (minutes * 60).round());
+      ..setSeconds = entry.seconds
+      ..meters = entry.meters
+      ..distanceUnit = entry.unit);
+  }
+
+  Future<void> _editDistance(BuildContext context, CardioBout bout) async {
+    final entry = await showCardioDialog(context, exercise,
+        seconds: bout.seconds, meters: bout.meters);
+    if (entry != null) onDistance(bout.last, entry.meters, entry.unit);
   }
 
   Future<void> _delete(BuildContext context, int i) async {
@@ -90,8 +76,18 @@ class CardioLog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timer = this.timer;
-    final running = timer != null && drafts.any(timer.isTiming);
+    final current =
+        timer == null ? null : drafts.where(timer.isTiming).firstOrNull;
+    final running = timer != null && current != null;
     final paused = timer != null && timer.isPaused(exercise.id);
+
+    // The last go isn't over yet if it's paused or running again, so its
+    // distance can't be known.
+    final unfinished = paused || current?.restSeconds != null;
+    final boutEnding = {
+      for (final b in cardioBouts(exercise))
+        if (!unfinished || b.last < exercise.sets.length - 1) b.last: b,
+    };
 
     Widget button(String label, IconData icon, VoidCallback onPressed,
             {bool main = false}) =>
@@ -152,6 +148,7 @@ class CardioLog extends StatelessWidget {
               ],
             ),
           ),
+          if (boutEnding[i] case final bout?) _distance(context, bout),
         ],
         if (running || paused) ...[
           const SizedBox(height: 14),
@@ -169,11 +166,11 @@ class CardioLog extends StatelessWidget {
             if (running) ...[
               button('Pause', Icons.pause, timer.finishSet),
               const SizedBox(width: 10),
-              button('Finish', Icons.check, timer.finish, main: true),
+              button('Finish', Icons.check, onFinish, main: true),
             ] else if (paused) ...[
               button('Resume', Icons.play_arrow, _start),
               const SizedBox(width: 10),
-              button('Finish', Icons.check, timer.finish, main: true),
+              button('Finish', Icons.check, onFinish, main: true),
             ] else ...[
               if (timer != null) ...[
                 button(exercise.sets.isEmpty ? 'Start' : 'Start again',
@@ -185,6 +182,25 @@ class CardioLog extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+extension on CardioLog {
+  /// How far and how fast one go was. Tap it to change that.
+  Widget _distance(BuildContext context, CardioBout bout) {
+    final meters = bout.meters;
+    final unit = distanceUnitOf(exercise);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: () => _editDistance(context, bout),
+        icon: Icon(meters == null ? Icons.add : Icons.edit, size: 16),
+        label: Text(meters == null
+            ? 'Add distance'
+            : '${formatDistance(meters, unit)} · '
+                '${speedText(cardioKind(exercise.name), meters, bout.seconds, unit)}'),
+      ),
     );
   }
 }

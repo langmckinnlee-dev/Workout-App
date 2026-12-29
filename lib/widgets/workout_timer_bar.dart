@@ -9,9 +9,12 @@ import '../theme.dart';
 /// Shows the running set or rest time. Takes up no space when nothing is
 /// being timed.
 class WorkoutTimerBar extends StatefulWidget {
-  const WorkoutTimerBar({super.key, required this.timer});
+  const WorkoutTimerBar({super.key, required this.timer, this.onFinishCardio});
 
   final WorkoutTimer timer;
+
+  /// Ends the cardio being timed. If left out, that only stops the timer.
+  final VoidCallback? onFinishCardio;
 
   @override
   State<WorkoutTimerBar> createState() => _WorkoutTimerBarState();
@@ -84,7 +87,9 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                   icon: Icon(cardio ? Icons.check : Icons.close, size: 18),
                   tooltip: cardio ? 'Finish cardio' : 'Cancel timer',
                   // Cardio is always kept, so a long run can't be lost.
-                  onPressed: cardio ? timer.finish : timer.stop,
+                  onPressed: cardio
+                      ? widget.onFinishCardio ?? timer.finish
+                      : timer.stop,
                 ),
               ],
             ),

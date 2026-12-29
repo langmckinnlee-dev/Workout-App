@@ -25,6 +25,10 @@ class WorkoutTimer extends ChangeNotifier {
   bool get isResting => _resting && elapsed <= maxRest;
   bool isTiming(SetDraft draft) => identical(draft, _draft);
 
+  /// The id of the cardio exercise that is running or paused, if any.
+  String? get cardioId =>
+      _draft?.cardioId ?? (isCardioPaused ? _pausedId : null);
+
   bool get isTimingCardio => _draft?.cardioId != null;
   bool get isCardioPaused => isResting && _pausedId != null;
   bool isPaused(String cardioId) => isResting && _pausedId == cardioId;

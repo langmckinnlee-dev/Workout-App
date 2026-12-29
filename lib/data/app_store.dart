@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_application_1/models/cardio_effort.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -205,15 +206,34 @@ class AppStore extends ChangeNotifier {
   /// Saves a stretch of cardio, timed or typed in. Looks the exercise up by id,
   /// because its object may have been replaced since [draft] was made.
   void saveTime(DateTime day, SetDraft draft) {
-    final exercise =
-        exercisesFor(day).where((e) => e.id == draft.cardioId).firstOrNull;
+    final exercise = exerciseById(day, draft.cardioId);
     final seconds = draft.setSeconds ?? 0;
     if (exercise == null) return;
     drafts.of(day, exercise).remove(draft);
     draft.dispose();
     if (seconds > 0) {
-      exercise.sets.add(SetEntry.time(seconds, pause: draft.restSeconds));
+      exercise.sets.add(SetEntry.time(seconds,
+          pause: draft.restSeconds, meters: draft.meters));
+      exercise.distanceUnit = draft.distanceUnit ?? exercise.distanceUnit;
     }
+    saveDay(day);
+  }
+
+  Exercise? exerciseById(DateTime day, String? id) =>
+      exercisesFor(day).where((e) => e.id == id).firstOrNull;
+
+  /// Sets how far one go at a cardio exercise was. [index] is any of its
+  /// stretches. Null [meters] clears it.
+  void saveDistance(DateTime day, String exerciseId, int index,
+      double? meters, DistanceUnit unit) {
+    final exercise = exerciseById(day, exerciseId);
+    if (exercise == null || index >= exercise.sets.length) return;
+    final bout = cardioBouts(exercise)
+        .firstWhere((b) => b.first <= index && index <= b.last);
+    for (var i = bout.first; i <= bout.last; i++) {
+      exercise.sets[i].meters = i == bout.last ? meters : null;
+    }
+    exercise.distanceUnit = unit;
     saveDay(day);
   }
 

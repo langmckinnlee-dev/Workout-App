@@ -1,9 +1,11 @@
 import 'package:flutter_application_1/data/app_store.dart';
+import 'package:flutter_application_1/models/cardio_effort.dart';
 import 'package:flutter_application_1/widgets/exercise_card.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
+import '../widgets/cardio_dialog.dart';
 import '../widgets/ui.dart';
 import '../widgets/workout_timer_bar.dart';
 
@@ -46,11 +48,28 @@ class _WorkoutPageState extends State<WorkoutPage> {
       if (last != null) {
         exercise.equipment = last.equipment;
         exercise.customEquipment = last.customEquipment;
+        exercise.distanceUnit = last.distanceUnit;
         exercise.bodyweight = exercise.bodyweight || last.bodyweight;
       }
       _exercises.add(exercise);
       _store.saveDay(widget.date);
     }
+  }
+
+  /// Stops timing the cardio, then asks how far it was. Skipping that is fine,
+  /// because the time is already saved.
+  Future<void> _finishCardio() async {
+    final id = _store.timer.cardioId;
+    _store.timer.finish();
+    final exercise = _store.exerciseById(widget.date, id);
+    if (exercise == null || !cardioKind(exercise.name).hasDistance) return;
+    final bout = cardioBouts(exercise).lastOrNull;
+    if (bout == null || bout.meters != null) return;
+    final entry =
+        await showCardioDialog(context, exercise, seconds: bout.seconds);
+    if (entry == null) return;
+    _store.saveDistance(
+        widget.date, exercise.id, bout.last, entry.meters, entry.unit);
   }
 
   @override
@@ -98,7 +117,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     ],
                   ),
                 ),
-              if (_timed) WorkoutTimerBar(timer: _store.timer),
+              if (_timed)
+                WorkoutTimerBar(
+                    timer: _store.timer, onFinishCardio: _finishCardio),
               Expanded(
                 child: exercises.isEmpty
                     ? const _EmptyWorkout()
@@ -118,6 +139,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             customEquipment: _store.customEquipment,
                             timer: _timed ? _store.timer : null,
                             onTimed: (draft) => _store.saveTime(date, draft),
+                            onDistance: (index, meters, unit) => _store
+                                .saveDistance(date, e.id, index, meters, unit),
+                            onFinishCardio: _finishCardio,
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);

@@ -1,4 +1,5 @@
 import 'cardio.dart';
+import 'cardio_effort.dart';
 import 'muscle_target.dart';
 import 'muscle_group.dart';
 import 'workout.dart';
@@ -15,12 +16,27 @@ const double kFullSetsWeek = 20;
 /// The same for a single day.
 const double kFullSetsDay = 8;
 
-/// This many minutes of cardio count as one set for the muscles it works. It
-/// builds much less muscle than lifting, so an hour is only a few sets.
-const double kCardioMinutesPerSet = 10;
+/// Cardio work is minutes x METs, and this much of it counts as one set for the
+/// muscles it works. That is 10 minutes of slow running (8 METs), or about 20
+/// of easy walking. There is no agreed way to compare cardio with lifting, so
+/// this is a choice.
+const double kCardioWorkPerSet = 80;
 
 /// How many sets the cardio in [e] counts as.
-double cardioSets(Exercise e) => e.seconds / 60 / kCardioMinutesPerSet;
+double cardioSets(Exercise e) =>
+    e.seconds / 60 * (cardioMets(e) ?? 0) / kCardioWorkPerSet;
+
+/// The same, but with how hard it felt included for every part. The METs of a
+/// part without a known speed already come from that, so it isn't used twice.
+double _hardCardioSets(Exercise e) {
+  final kind = cardioKind(e.name);
+  final felt = kind.metsFelt(e.intensity);
+  return cardioBouts(e).fold(0, (sum, bout) {
+    final bySpeed = bout.metsBySpeed(kind);
+    final mets = bySpeed == null ? felt : bySpeed * _exerciseMultiplier(e);
+    return sum + bout.seconds / 60 * mets / kCardioWorkPerSet;
+  });
+}
 
 /// A set counts as this much for the muscles that only help.
 const double kHelpingShare = 0.5;
@@ -170,13 +186,15 @@ MuscleStats computeMuscleStats(
     // factor, plus a bonus for going to failure. Then the whole exercise is
     // scaled by its intensity rating.
     final count = e.isTimed ? cardioSets(e) : sets.length.toDouble();
-    var hardSets = e.isTimed ? count : 0.0;
+    var hardSets = 0.0;
     for (final s in sets) {
       final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
       hardSets +=
           _loadEffort(s, refs[_key(e, s)]) * _repFactor(s.reps) * bonus;
     }
-    hardSets *= _exerciseMultiplier(e);
+    hardSets = e.isTimed
+        ? _hardCardioSets(e)
+        : hardSets * _exerciseMultiplier(e);
 
     for (final m in target.primary) {
       primary[m] = (primary[m] ?? 0) + count;

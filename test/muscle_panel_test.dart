@@ -68,9 +68,19 @@ void main() {
     ]);
     // 5 helping sets count as 2.5.
     expect(found, [
-      (name: 'Bench Press', sets: 5, seconds: 0, main: false),
-      (name: 'Tricep Pushdown', sets: 2, seconds: 0, main: true),
+      (name: 'Bench Press', sets: 5, seconds: 0, cardioSets: 0.0, main: false),
+      (name: 'Tricep Pushdown', sets: 2, seconds: 0, cardioSets: 0.0, main: true),
     ]);
+  });
+
+  test('cardio is ranked by the sets it counts as', () {
+    final run = Exercise('Running', cardio: true, primary: [MuscleGroup.quads])
+      // 6.1 mph for an hour: 9.3 METs, so 7 sets.
+      ..sets.add(SetEntry.time(3600, meters: 6.1 * 1609.344));
+    final found =
+        exercisesWorking(MuscleGroup.quads, [_preset('Leg Extension', 5), run]);
+    expect([for (final e in found) e.name], ['Running', 'Leg Extension']);
+    expect(found.first.cardioSets, closeTo(6.975, 0.001));
   });
 
   final today = DateTime(2026, 6, 15);

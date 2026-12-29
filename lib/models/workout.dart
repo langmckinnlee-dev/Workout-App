@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'distance.dart';
 import 'equipment.dart';
 import 'muscle_group.dart';
 import 'saved_muscles.dart';
 
+export 'distance.dart';
 export 'equipment.dart';
 
 /// How a set ended.
@@ -34,6 +36,7 @@ class SetEntry {
     this.bodyWeight,
     this.setSeconds,
     this.restSeconds,
+    this.meters,
   });
 
   final double weight;
@@ -52,9 +55,19 @@ class SetEntry {
   /// How long you rested before this set, if it was timed.
   final int? restSeconds;
 
+  /// How far you went, for cardio. If there were pauses, the last stretch has
+  /// the distance of all of them (see CardioBout).
+  double? meters;
+
   /// A stretch of cardio, and the pause before it.
-  SetEntry.time(int seconds, {int? pause})
-      : this(weight: 0, reps: 0, setSeconds: seconds, restSeconds: pause);
+  SetEntry.time(int seconds, {int? pause, double? meters})
+      : this(
+          weight: 0,
+          reps: 0,
+          setSeconds: seconds,
+          restSeconds: pause,
+          meters: meters,
+        );
 
   /// Everything lifted per rep (on the left side if unilateral).
   double get totalLoad => weight + (bodyWeight ?? 0);
@@ -78,6 +91,7 @@ class SetEntry {
         if (bodyWeight != null) 'bodyWeight': bodyWeight,
         if (setSeconds != null) 'setSeconds': setSeconds,
         if (restSeconds != null) 'restSeconds': restSeconds,
+        if (meters != null) 'meters': meters,
       };
 
   /// [fallback] is used when the set has no outcome of its own.
@@ -94,6 +108,7 @@ class SetEntry {
         bodyWeight: (m['bodyWeight'] as num?)?.toDouble(),
         setSeconds: (m['setSeconds'] as num?)?.toInt(),
         restSeconds: (m['restSeconds'] as num?)?.toInt(),
+        meters: (m['meters'] as num?)?.toDouble(),
       );
 }
 
@@ -110,6 +125,7 @@ class Exercise {
     this.cardio,
     this.equipment,
     this.customEquipment,
+    this.distanceUnit,
   }) : id = id ?? _newId();
 
   /// Identifies this entry within its day. It stays the same when the day is
@@ -147,6 +163,9 @@ class Exercise {
   /// The name the user typed, if [equipment] is [Equipment.other].
   String? customEquipment;
 
+  /// The unit chosen for the distance, or null for the usual one.
+  DistanceUnit? distanceUnit;
+
   /// What to show for the equipment, or null if none was chosen.
   String? get equipmentName => equipment == Equipment.other
       ? customEquipment ?? equipment!.label
@@ -169,6 +188,9 @@ class Exercise {
   int get seconds =>
       isTimed ? sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0)) : 0;
 
+  /// How far the cardio went, or 0 if no distance was entered.
+  double get meters => sets.fold(0, (sum, s) => sum + (s.meters ?? 0));
+
   /// True once there is any work logged. Failed attempts don't count.
   bool get isDone => isTimed ? seconds > 0 : sets.any((s) => s.hasReps);
 
@@ -187,6 +209,7 @@ class Exercise {
         if (cardio != null) 'cardio': cardio,
         if (equipment != null) 'equipment': equipment!.name,
         if (customEquipment != null) 'customEquipment': customEquipment,
+        if (distanceUnit != null) 'distanceUnit': distanceUnit!.name,
       };
 
   /// [index] is the exercise's position in its day. Workouts saved before
@@ -205,6 +228,7 @@ class Exercise {
       cardio: m['cardio'] as bool?,
       equipment: Equipment.values.asNameMap()[m['equipment']],
       customEquipment: m['customEquipment'] as String?,
+      distanceUnit: DistanceUnit.values.asNameMap()[m['distanceUnit']],
     );
     // Older workouts marked the whole exercise as taken to failure.
     final fallback = m['toFailure'] == true

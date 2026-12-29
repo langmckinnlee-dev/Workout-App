@@ -59,15 +59,19 @@ void main() {
       expect(stats.scores, isEmpty);
     });
 
-    test('10 minutes of cardio count as one set', () {
+    test('cardio counts by time and effort', () {
       final run = Exercise('Running',
           cardio: true,
           primary: [MuscleGroup.quads],
           secondary: [MuscleGroup.glutes])
-        ..sets.addAll([SetEntry.time(900), SetEntry.time(300, pause: 60)]);
+        ..sets.addAll([
+          SetEntry.time(900),
+          // 5.1 mph in all, which is 8.5 METs.
+          SetEntry.time(300, pause: 60, meters: 1.7 * 1609.344),
+        ]);
       final stats = computeMuscleStats([run]);
-      expect(stats.setsPerWeek(MuscleGroup.quads), 2);
-      expect(stats.setsPerWeek(MuscleGroup.glutes), 1);
+      expect(stats.setsPerWeek(MuscleGroup.quads), closeTo(2.125, 0.001));
+      expect(stats.setsPerWeek(MuscleGroup.glutes), closeTo(1.0625, 0.001));
       expect(stats.intensity(MuscleGroup.quads), greaterThan(0));
     });
 

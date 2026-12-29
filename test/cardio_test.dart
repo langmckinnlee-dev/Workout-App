@@ -3,6 +3,7 @@ import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/data/workout_timer.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
 import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter_application_1/screens/workout_page.dart';
 import 'package:flutter_application_1/widgets/exercise_card.dart';
 import 'package:flutter_application_1/widgets/workout_timer_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,8 @@ void main() {
                 drafts: store.drafts.of(day, e),
                 timer: timed ? timer : null,
                 onTimed: (draft) => store.saveTime(day, draft),
+                onDistance: (i, meters, unit) =>
+                    store.saveDistance(day, e.id, i, meters, unit),
                 onDeleteSet: (i) {
                   e.sets.removeAt(i);
                   store.saveDay(day);
@@ -123,7 +126,7 @@ void main() {
     await open(tester, timed: false);
     expect(button('Start'), findsNothing);
     await tap(tester, button('Add time'));
-    await tester.enterText(find.byType(TextField), '32.5');
+    await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '32.5');
     await tester.pump();
     await tap(tester, button('Add'));
     expect(run.seconds, 1950);
@@ -138,7 +141,7 @@ void main() {
       (tester) async {
     await open(tester);
     await tap(tester, button('Add time'));
-    await tester.enterText(find.byType(TextField), '20');
+    await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '20');
     store.loadDays({
       dayId(day): {
         'exercises': [run.toMap()],
@@ -167,6 +170,111 @@ void main() {
     );
     expect(store.exercisesFor(day), [run]);
     expect(store.waterFor(day), 3);
+  });
+
+  testWidgets('distance can be typed in with the time', (tester) async {
+    await open(tester, timed: false);
+    await tap(tester, button('Add time'));
+    await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '30');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Distance (optional)'), '5');
+    await tap(tester, find.widgetWithText(ChoiceChip, 'km'));
+    expect(find.text('10.0 km/h · 6:00 /km'), findsOneWidget); // before saving
+    await tap(tester, button('Add'));
+    expect(run.meters, 5000);
+    expect(run.distanceUnit, DistanceUnit.kilometers);
+    expect(find.text('30:00 total · 5 km'), findsOneWidget);
+    expect(find.text('5 km · 10.0 km/h · 6:00 /km'), findsOneWidget);
+
+    // Emptying it removes the distance, but keeps the time.
+    await tap(tester, find.text('5 km · 10.0 km/h · 6:00 /km'));
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tap(tester, button('Save'));
+    expect(run.meters, 0);
+    expect(find.text('30:00 total'), findsOneWidget);
+    expect(find.text('Add distance'), findsOneWidget);
+  });
+
+  testWidgets('a wrong distance cannot be saved', (tester) async {
+    await open(tester);
+    await tap(tester, button('Add time'));
+    await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '30');
+    for (final wrong in ['-2', '0', 'abc', '9999999']) {
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Distance (optional)'), wrong);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(button('Add')).onPressed, isNull,
+          reason: wrong);
+    }
+  });
+
+  testWidgets('distance is for the whole run, not the part before a pause',
+      (tester) async {
+    await open(tester);
+    await tap(tester, button('Start'));
+    wait(600);
+    await tap(tester, button('Pause'));
+    expect(find.text('Add distance'), findsNothing); // not over yet
+    await tap(tester, button('Resume'));
+    wait(600);
+    expect(find.text('Add distance'), findsNothing);
+    await tap(tester, button('Finish'));
+
+    await tap(tester, find.text('Add distance'));
+    await tester.enterText(find.byType(TextField), '2');
+    await tester.pump();
+    await tap(tester, button('Save'));
+    expect(find.text('2 mi · 6.0 mph · 10:00 /mi'), findsOneWidget);
+    expect(run.sets.first.meters, isNull);
+  });
+
+  group('finishing with the timer', () {
+    final today = DateTime.now();
+
+    Future<void> finish(WidgetTester tester, String name, Finder how) async {
+      final e = kPresetExercises.firstWhere((p) => p.name == name).toExercise();
+      store.exercisesFor(today)
+        ..clear()
+        ..add(e);
+      addTearDown(() {
+        store.timer.stop();
+        store.exercisesFor(today).clear();
+      });
+      // Already ran for a while, and is paused.
+      final draft = SetDraft(cardioId: e.id);
+      store.timer.startSet(draft);
+      store.timer.finishSet();
+      e.sets.add(SetEntry.time(600));
+      await tester.pumpWidget(MaterialApp(home: WorkoutPage(date: today)));
+      await tap(tester, how);
+      expect(store.timer.cardioId, isNull);
+    }
+
+    for (final (where, how) in [
+      ('card', find.widgetWithText(FilledButton, 'Finish')),
+      ('bar', find.byTooltip('Finish cardio')),
+    ]) {
+      testWidgets('asks for the distance from the $where', (tester) async {
+        await finish(tester, 'Running', how);
+        expect(find.text('How far did you go?'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '1');
+        await tester.pump();
+        await tap(tester, button('Save'));
+        expect(store.exercisesFor(today).single.meters, 1609.344);
+      });
+    }
+
+    testWidgets('keeps the time if the distance is skipped', (tester) async {
+      await finish(tester, 'Running', find.byTooltip('Finish cardio'));
+      await tap(tester, find.text('Skip'));
+      expect(store.exercisesFor(today).single.seconds, 600);
+    });
+
+    testWidgets('does not ask for jump rope', (tester) async {
+      await finish(tester, 'Jump Rope', find.byTooltip('Finish cardio'));
+      expect(find.text('How far did you go?'), findsNothing);
+    });
   });
 
   test('starting a set saves the cardio that was running', () {

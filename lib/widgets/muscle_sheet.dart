@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/cardio.dart';
+import '../models/cardio_effort.dart';
 import '../models/exercise_library.dart';
 import '../models/muscle.dart';
 import '../models/recovery.dart';
@@ -39,12 +40,21 @@ String readyText(Recovery recovery) => switch (recovery.daysUntilReady) {
       final d => 'Ready in about $d days',
     };
 
-/// The exercises that worked [muscle], most work first. Cardio has seconds
-/// instead of sets. [main] is false if it only helped.
-List<({String name, int sets, int seconds, bool main})> exercisesWorking(
+/// One exercise that worked a muscle. Cardio has seconds instead of sets, and
+/// [cardioSets] is how many sets that counts as. [main] is false if the muscle
+/// only helped.
+typedef WorkedBy = ({
+  String name,
+  int sets,
+  int seconds,
+  double cardioSets,
+  bool main,
+});
+
+/// The exercises that worked [muscle], most work first.
+List<WorkedBy> exercisesWorking(
     MuscleGroup muscle, Iterable<Exercise> exercises) {
-  final found =
-      <(String, bool), ({String name, int sets, int seconds, bool main})>{};
+  final found = <(String, bool), WorkedBy>{};
   for (final e in exercises) {
     final sets =
         e.isTimed ? 0 : e.sets.where((s) => s.hasReps).length;
@@ -57,12 +67,13 @@ List<({String name, int sets, int seconds, bool main})> exercisesWorking(
       name: e.name.trim(),
       sets: sets + (found[key]?.sets ?? 0),
       seconds: e.seconds + (found[key]?.seconds ?? 0),
+      cardioSets: (e.isTimed ? cardioSets(e) : 0.0) +
+          (found[key]?.cardioSets ?? 0),
       main: main,
     );
   }
-  double counted(({String name, int sets, int seconds, bool main}) e) =>
-      (e.sets + e.seconds / 60 / kCardioMinutesPerSet) *
-      (e.main ? 1 : kHelpingShare);
+  double counted(WorkedBy e) =>
+      (e.sets + e.cardioSets) * (e.main ? 1 : kHelpingShare);
   return found.values.toList()
     ..sort((a, b) => counted(b).compareTo(counted(a)));
 }
@@ -88,7 +99,7 @@ class MuscleDetails {
 
   /// e.g. "in the last 7 days"
   final String periodPhrase;
-  final List<({String name, int sets, int seconds, bool main})> exercises;
+  final List<WorkedBy> exercises;
   final Recovery recovery;
 
   /// Null if it was never trained.
@@ -196,7 +207,9 @@ class _MuscleSheet extends StatelessWidget {
                     Text(
                       '${[
                         if (e.sets > 0) '${e.sets} set${e.sets == 1 ? '' : 's'}',
-                        if (e.seconds > 0) formatMinutes(e.seconds),
+                        if (e.seconds > 0)
+                          '${formatMinutes(e.seconds)} '
+                              '(≈ ${_setCount(e.cardioSets)})',
                       ].join(' + ')}'
                       '${e.main ? '' : ', helping'}',
                       style: const TextStyle(color: kMuted),
@@ -358,15 +371,50 @@ class _WeekSets extends StatelessWidget {
   }
 }
 
+/// "1 set", "2.5 sets"
+String _setCount(double sets) {
+  final text = formatSets(sets);
+  return '$text ${text == '1' ? 'set' : 'sets'}';
+}
+
+/// Explains how hard some cardio was and where that comes from.
+String cardioEffortText(Exercise e) {
+  final kind = cardioKind(e.name);
+  final mets = cardioMets(e);
+  final bouts = cardioBouts(e);
+  final measured = bouts.where((b) => b.metsBySpeed(kind) != null).length;
+  final from = measured > 0 && measured == bouts.length
+      ? 'your speed'
+      : measured > 0
+          ? 'your speed, and your intensity rating where there is no distance'
+          : 'your intensity rating of ${e.intensity}';
+  final tip = switch (kind) {
+    _ when measured == bouts.length && measured > 0 =>
+      'Your intensity rating then adjusts the color a little.',
+    _ when kind.metsAt(1) != null =>
+      'Add a distance to go by your speed instead.',
+    _ => 'Speed is not used here, because it does not say how hard '
+        'this kind of cardio is.',
+  };
+  final effort = (mets ?? kind.metsFelt(e.intensity)).toStringAsFixed(1);
+  return '${mets == null ? 'This would take' : 'This took'} about $effort '
+      'times the energy of sitting still, going by $from. $tip';
+}
+
 /// Shows which muscles [exercise] works, on the body and in words.
 Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
   final target = targetOf(exercise);
   final main = target?.primary ?? const <MuscleGroup>[];
   final helping = target?.secondary ?? const <MuscleGroup>[];
-  final minutes = kCardioMinutesPerSet.round();
-  final (mainCredit, helpingCredit) = exercise.isTimed
-      ? ('1 set per $minutes min', '½ set per $minutes min')
-      : ('1 set each', '½ set each');
+  final credit = cardioSets(exercise);
+  final (mainCredit, helpingCredit) = !exercise.isTimed
+      ? ('1 set each', '½ set each')
+      : credit == 0
+          ? ('full credit', 'half credit')
+          : (
+              'like ${_setCount(credit)}',
+              'like ${_setCount(credit * kHelpingShare)}'
+            );
   final mainColor = kHeat.at(1);
   final helpingColor = kHeat.at(0.5);
 
@@ -440,6 +488,14 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
             ...section('Main muscles, $mainCredit', mainColor, main),
           if (helping.isNotEmpty)
             ...section('Helping muscles, $helpingCredit', helpingColor, helping),
+          if (exercise.isTimed) ...[
+            const SizedBox(height: 22),
+            Text('How hard it was',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            Text(cardioEffortText(exercise),
+                style: const TextStyle(fontSize: 15, height: 1.4)),
+          ],
         ],
       ),
     ),

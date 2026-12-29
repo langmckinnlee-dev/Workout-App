@@ -22,6 +22,10 @@ class SetDraft {
   int? setSeconds;
   int? restSeconds;
 
+  /// How far it was, for cardio that is typed in.
+  double? meters;
+  DistanceUnit? distanceUnit;
+
   /// True if nothing has been typed in any box.
   bool get isBlank => [weight, reps, rightWeight, rightReps]
       .every((c) => c.text.trim().isEmpty);

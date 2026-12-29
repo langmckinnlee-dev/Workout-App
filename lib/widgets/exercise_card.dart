@@ -1,6 +1,7 @@
 import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/data/workout_timer.dart';
 import 'package:flutter_application_1/models/cardio.dart';
+import 'package:flutter_application_1/models/cardio_effort.dart';
 import 'package:flutter_application_1/models/muscle.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,8 @@ class ExerciseCard extends StatefulWidget {
     this.customEquipment = const [],
     this.timer,
     this.onTimed,
+    this.onDistance,
+    this.onFinishCardio,
     this.onChanged,
   });
 
@@ -46,6 +49,12 @@ class ExerciseCard extends StatefulWidget {
 
   /// Saves a stretch of cardio once its time has been filled in.
   final void Function(SetDraft draft)? onTimed;
+
+  /// Saves the distance of some cardio (see [CardioLog.onDistance]).
+  final void Function(int index, double? meters, DistanceUnit unit)? onDistance;
+
+  /// Ends the cardio being timed. If left out, that only stops the timer.
+  final VoidCallback? onFinishCardio;
 
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
@@ -496,6 +505,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 drafts: _drafts,
                 timer: widget.timer,
                 onTimed: widget.onTimed ?? (_) {},
+                onDistance: widget.onDistance ?? (_, _, _) {},
+                onFinish:
+                    widget.onFinishCardio ?? () => widget.timer?.finish(),
                 onDelete: widget.onDeleteSet,
               )
             else ...[
@@ -548,7 +560,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 exercise.isTimed
                     ? _drafts.any(_isTiming)
                         ? 'In progress'
-                        : '${formatSeconds(exercise.seconds)} total'
+                        : [
+                            '${formatSeconds(exercise.seconds)} total',
+                            if (exercise.meters > 0)
+                              formatDistance(
+                                  exercise.meters, distanceUnitOf(exercise)),
+                          ].join(' · ')
                     : '${formatNumber(exercise.volume)} lb total',
                 style: const TextStyle(
                     color: kGreen, fontWeight: FontWeight.w600),
