@@ -8,6 +8,7 @@ class SetDraft {
   final reps = TextEditingController();
   final rightWeight = TextEditingController();
   final rightReps = TextEditingController();
+  SetOutcome outcome = SetOutcome.completed;
 
   /// True if nothing has been typed in any box.
   bool get isBlank => [weight, reps, rightWeight, rightReps]

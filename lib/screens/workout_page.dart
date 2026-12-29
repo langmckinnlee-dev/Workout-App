@@ -94,7 +94,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                               _store.drafts.remove(widget.date, e);
                               _store.saveDay(widget.date);
                             },
-                            // Saves the intensity slider and "to failure" box.
+                            // Saves new sets and changes to the options.
                             onChanged: () => _store.saveDay(widget.date),
                           );
                         },

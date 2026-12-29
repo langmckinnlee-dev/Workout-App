@@ -25,11 +25,17 @@ void main() {
         'Lunge',
         primary: [MuscleGroup.quads],
         secondary: [MuscleGroup.glutes],
-        toFailure: true,
         intensity: 6,
         unilateral: true,
       )..sets.addAll([
-          SetEntry(weight: 40, reps: 10, rightWeight: 37.5, rightReps: 9),
+          SetEntry(
+            weight: 40,
+            reps: 10,
+            rightWeight: 37.5,
+            rightReps: 9,
+            outcome: SetOutcome.toFailure,
+          ),
+          SetEntry(weight: 60, reps: 0, outcome: SetOutcome.missed),
         ]);
 
       final loaded = Exercise.fromMap(original.toMap());
@@ -37,7 +43,9 @@ void main() {
       expect(loaded.id, original.id);
       expect(loaded.primary, [MuscleGroup.quads]);
       expect(loaded.secondary, [MuscleGroup.glutes]);
-      expect(loaded.sets.single.rightWeight, 37.5);
+      expect(loaded.sets.first.rightWeight, 37.5);
+      expect(loaded.sets.first.outcome, SetOutcome.toFailure);
+      expect(loaded.sets.last.outcome, SetOutcome.missed);
       expect(loaded.toMap(), original.toMap());
     });
 
@@ -51,10 +59,25 @@ void main() {
 
       expect(e.id, 'old-2');
       expect(e.intensity, 8);
-      expect(e.toFailure, isFalse);
+      expect(e.sets.single.outcome, SetOutcome.completed);
       expect(e.unilateral, isFalse);
       expect(e.sets.single.isUnilateral, isFalse);
       expect(e.volume, 1080);
+    });
+
+    test('an old exercise taken to failure marks each of its sets', () {
+      final e = Exercise.fromMap({
+        'name': 'Bench',
+        'toFailure': true,
+        'sets': [
+          {'weight': 135, 'reps': 8},
+          {'weight': 135, 'reps': 6},
+        ],
+      });
+      expect(e.sets.map((s) => s.outcome),
+          everyElement(SetOutcome.toFailure));
+      expect(Exercise.fromMap(e.toMap()).sets.last.outcome,
+          SetOutcome.toFailure);
     });
 
     test('unknown muscle names are skipped', () {

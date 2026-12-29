@@ -215,6 +215,42 @@ void main() {
         findsOneWidget);
   });
 
+  Future<void> pickResult(
+      WidgetTester tester, String name, String from, String to) async {
+    await tapInCard(tester, name, find.text(from).last);
+    await tester.tap(find.text(to).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a failed attempt saves with only a weight', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+    await typeSet(tester, 'Bench', ['225']);
+    await pickResult(tester, 'Bench', 'Completed', 'Failed attempt');
+
+    await tapInCard(tester, 'Bench', find.text('Save'));
+
+    final set = exercises.single.sets.single;
+    expect((set.weight, set.reps, set.outcome), (225, 0, SetOutcome.missed));
+    expect(exercises.single.volume, 0);
+  });
+
+  testWidgets('the result of one saved set can be changed', (tester) async {
+    final exercises = [
+      Exercise('Bench')
+        ..sets.addAll([
+          SetEntry(weight: 135, reps: 8),
+          SetEntry(weight: 145, reps: 6),
+        ]),
+    ];
+    await open(tester, exercises);
+
+    await pickResult(tester, 'Bench', 'Completed', 'To failure');
+
+    expect(exercises.single.sets.map((s) => s.outcome),
+        [SetOutcome.completed, SetOutcome.toFailure]);
+  });
+
   testWidgets('a unilateral set saves both sides', (tester) async {
     final exercises = [Exercise('Lunge', unilateral: true)];
     await open(tester, exercises);

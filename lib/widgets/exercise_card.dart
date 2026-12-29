@@ -24,8 +24,8 @@ class ExerciseCard extends StatefulWidget {
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
 
-  /// Called after sets are saved, or after "unilateral",
-  /// "to failure" or intensity changes, so the page can save.
+  /// Called after sets are saved, or after a set's result or one of the
+  /// exercise's options changes, so the page can save.
   final VoidCallback? onChanged;
 
   @override
@@ -85,33 +85,47 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final sets = <SetEntry>[];
 
     for (final d in _drafts) {
-      final used = [
-        d.weight,
-        d.reps,
-        if (exercise.unilateral) ...[d.rightWeight, d.rightReps],
-      ];
-      if (used.every((c) => c.text.isEmpty)) continue;
+      final missed = d.outcome == SetOutcome.missed;
+      if (d.isBlank && d.outcome == SetOutcome.completed) continue;
 
-      final w = double.tryParse(d.weight.text);
-      final r = int.tryParse(d.reps.text);
-      final rw =
-          exercise.unilateral ? double.tryParse(d.rightWeight.text) : null;
-      final rr = exercise.unilateral ? int.tryParse(d.rightReps.text) : null;
+      // Null means the box isn't filled in properly.
+      double? weightIn(TextEditingController c) {
+        final w = double.tryParse(c.text.trim());
+        return w == null || w < 0 ? null : w;
+      }
 
-      final leftBad = w == null || w < 0 || r == null || r <= 0;
-      final rightBad = exercise.unilateral &&
-          (rw == null || rw < 0 || rr == null || rr <= 0);
-      if (leftBad || rightBad) {
+      int? repsIn(TextEditingController c) {
+        final text = c.text.trim();
+        if (missed && text.isEmpty) return 0; // no rep went up
+        final r = int.tryParse(text);
+        return r == null || r < (missed ? 0 : 1) ? null : r;
+      }
+
+      final both = exercise.unilateral;
+      final w = weightIn(d.weight);
+      final r = repsIn(d.reps);
+      final rw = both ? weightIn(d.rightWeight) : null;
+      final rr = both ? repsIn(d.rightReps) : null;
+
+      if (w == null || r == null || (both && (rw == null || rr == null))) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Fill in every box in the set, then save.'),
+          SnackBar(
+            content: Text(missed
+                ? 'Enter the weight you attempted, then save.'
+                : 'Fill in every box in the set, then save.'),
           ),
         );
         return;
       }
 
       saved.add(d);
-      sets.add(SetEntry(weight: w, reps: r, rightWeight: rw, rightReps: rr));
+      sets.add(SetEntry(
+        weight: w,
+        reps: r,
+        rightWeight: rw,
+        rightReps: rr,
+        outcome: d.outcome,
+      ));
     }
     if (sets.isEmpty) return;
 
@@ -126,6 +140,44 @@ class _ExerciseCardState extends State<ExerciseCard> {
     });
     FocusScope.of(context).unfocus();
     widget.onChanged?.call();
+  }
+
+  /// Shows how a set ended. Tap it to change that.
+  Widget _outcomeButton(
+    SetOutcome value,
+    ValueChanged<SetOutcome> onSelected, {
+    bool missedOnly = false,
+  }) {
+    final (icon, color) = switch (value) {
+      SetOutcome.completed => (Icons.check, Colors.white54),
+      SetOutcome.toFailure => (Icons.whatshot, Colors.orangeAccent),
+      SetOutcome.missed => (Icons.block, Colors.redAccent),
+    };
+    return PopupMenuButton<SetOutcome>(
+      tooltip: 'Set result',
+      initialValue: value,
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final o in SetOutcome.values)
+          PopupMenuItem(
+            value: o,
+            enabled: !missedOnly || o == SetOutcome.missed,
+            child: Text(o.label),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 6),
+            Text(value.label, style: TextStyle(color: color, fontSize: 13)),
+            Icon(Icons.arrow_drop_down, size: 18, color: color),
+          ],
+        ),
+      ),
+    );
   }
 
   /// The blank box for one set that hasn't been saved.
@@ -150,9 +202,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
           const SizedBox(width: 16),
           Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _inputLine(both ? 'Left' : '', d.weight, d.reps),
                 if (both) _inputLine('Right', d.rightWeight, d.rightReps),
+                _outcomeButton(
+                  d.outcome,
+                  (o) => setState(() => d.outcome = o),
+                ),
               ],
             ),
           ),
@@ -244,15 +301,25 @@ class _ExerciseCardState extends State<ExerciseCard> {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: s.isUnilateral
-                ? Column(
-                    children: [
-                      _setLine('Left', s.weight, s.reps),
-                      const Divider(height: 1, color: Colors.white12),
-                      _setLine('Right', s.rightWeight!, s.rightReps!),
-                    ],
-                  )
-                : _setLine('', s.weight, s.reps),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _setLine(s.isUnilateral ? 'Left' : '', s.weight, s.reps),
+                if (s.isUnilateral) ...[
+                  const Divider(height: 1, color: Colors.white12),
+                  _setLine('Right', s.rightWeight!, s.rightReps!),
+                ],
+                _outcomeButton(
+                  s.outcome,
+                  (o) {
+                    setState(() => s.outcome = o);
+                    widget.onChanged?.call();
+                  },
+                  // A set with no reps can't have been completed.
+                  missedOnly: !s.hasReps,
+                ),
+              ],
+            ),
           ),
           IconButton(
             icon: const Icon(Icons.close, size: 18),
@@ -357,23 +424,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
                       widget.onChanged?.call();
                     }
                   : null,
-            ),
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: kBlue,
-              checkColor: Colors.black,
-              title: const Text('Taken to failure'),
-              subtitle: const Text(
-                "Couldn't do another rep",
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              value: exercise.toFailure,
-              onChanged: (v) {
-                setState(() => exercise.toFailure = v ?? false);
-                widget.onChanged?.call();
-              },
             ),
           ],
         ),

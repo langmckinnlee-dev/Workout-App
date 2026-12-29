@@ -73,7 +73,7 @@ const double kMinEffort = 0.2;
 /// Bodyweight exercises (no weight logged) count as this much of a hard set.
 const double kBodyweightEffort = 0.8;
 
-/// Going to failure multiplies the exercise's workload by this.
+/// Going to failure (or missing a rep) multiplies the set's workload by this.
 const double kFailureBonus = 1.15;
 
 /// Compound lifts (squat, bench, row...) work more muscle and more total
@@ -180,13 +180,10 @@ double _repFactor(int reps) {
   return 1.2 + 0.2 * (reps - 15) / 15;
 }
 
-/// Multiplier for the whole exercise from its intensity (1-10) and whether it
-/// was taken to failure. Intensity 8 = 1.0, 10 = 1.12, 5 = 0.82, 1 = 0.58.
-double _exerciseMultiplier(Exercise e) {
-  final i = e.intensity.clamp(1, 10);
-  final base = 0.52 + 0.06 * i;
-  return e.toFailure ? base * kFailureBonus : base;
-}
+/// Multiplier for the whole exercise from its intensity (1-10).
+/// Intensity 8 = 1.0, 10 = 1.12, 5 = 0.82, 1 = 0.58.
+double _exerciseMultiplier(Exercise e) =>
+    0.52 + 0.06 * e.intensity.clamp(1, 10);
 
 /// Per-muscle "how hard was it worked" scores, plus primary / secondary set
 /// counts. The counts are only for the text details; the diagram colour comes
@@ -250,7 +247,9 @@ MuscleStats computeMuscleStats(
   final unmapped = <String>{};
 
   for (final e in list) {
-    if (e.sets.isEmpty) continue;
+    // Attempts without a finished rep are logged but aren't training volume.
+    final sets = e.sets.where((s) => s.hasReps).toList();
+    if (sets.isEmpty) continue;
     // Muscles chosen from a preset (or picked by the user) win; older
     // exercises without any fall back to guessing from the name.
     final target = e.primary.isNotEmpty
@@ -261,7 +260,7 @@ MuscleStats computeMuscleStats(
       continue;
     }
 
-    final n = e.sets.length;
+    final n = sets.length;
     for (final m in target.primary) {
       primary[m] = (primary[m] ?? 0) + n;
     }
@@ -270,13 +269,14 @@ MuscleStats computeMuscleStats(
     }
 
     // Workload for this exercise: each set = how heavy it was compared to
-    // your best, times a rep-range factor. Then the whole exercise is scaled
-    // by its intensity rating, whether you went to failure, and whether it's
-    // a compound lift.
+    // your best, times a rep-range factor, plus a bonus for going to failure.
+    // Then the whole exercise is scaled by its intensity rating and whether
+    // it's a compound lift.
     final ref = refs[_key(e.name)];
     var workload = 0.0;
-    for (final s in e.sets) {
-      workload += _loadEffort(s, ref) * _repFactor(s.reps);
+    for (final s in sets) {
+      final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
+      workload += _loadEffort(s, ref) * _repFactor(s.reps) * bonus;
     }
     workload *= _exerciseMultiplier(e);
     if (_isCompound(e, target)) workload *= kCompoundBonus;

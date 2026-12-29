@@ -2,6 +2,22 @@ import 'dart:math' as math;
 
 import 'muscle_group.dart';
 
+/// How a set ended.
+enum SetOutcome {
+  completed('Completed'),
+
+  /// Every logged rep went up, but there wasn't another one left.
+  toFailure('To failure'),
+
+  /// The weight didn't go up, e.g. a missed PR. Reps are the ones finished
+  /// before the miss, often 0.
+  missed('Failed attempt');
+
+  const SetOutcome(this.label);
+
+  final String label;
+}
+
 /// One set. For a unilateral exercise, weight/reps are the LEFT side
 /// and rightWeight/rightReps are the RIGHT side.
 class SetEntry {
@@ -10,14 +26,19 @@ class SetEntry {
     required this.reps,
     this.rightWeight,
     this.rightReps,
+    this.outcome = SetOutcome.completed,
   });
 
   final double weight;
   final int reps;
   final double? rightWeight;
   final int? rightReps;
+  SetOutcome outcome;
 
   bool get isUnilateral => rightWeight != null && rightReps != null;
+
+  /// False for an attempt where not even one rep was finished.
+  bool get hasReps => reps > 0 || (rightReps ?? 0) > 0;
 
   /// Weight x reps, with both sides added together if unilateral.
   double get volume =>
@@ -34,13 +55,20 @@ class SetEntry {
         'reps': reps,
         if (isUnilateral) 'rightWeight': rightWeight,
         if (isUnilateral) 'rightReps': rightReps,
+        if (outcome != SetOutcome.completed) 'outcome': outcome.name,
       };
 
-  factory SetEntry.fromMap(Map<String, dynamic> m) => SetEntry(
+  /// [fallback] is used when the set has no outcome of its own.
+  factory SetEntry.fromMap(
+    Map<String, dynamic> m, {
+    SetOutcome fallback = SetOutcome.completed,
+  }) =>
+      SetEntry(
         weight: (m['weight'] as num).toDouble(),
         reps: (m['reps'] as num).toInt(),
         rightWeight: (m['rightWeight'] as num?)?.toDouble(),
         rightReps: (m['rightReps'] as num?)?.toInt(),
+        outcome: SetOutcome.values.asNameMap()[m['outcome']] ?? fallback,
       );
 }
 
@@ -51,7 +79,6 @@ class Exercise {
     String? id,
     this.primary = const [],
     this.secondary = const [],
-    this.toFailure = false,
     this.intensity = 8,
     this.unilateral = false,
   }) : id = id ?? _newId();
@@ -68,9 +95,6 @@ class Exercise {
 
   /// Muscles that help out (they get a smaller, muscle-specific share).
   final List<MuscleGroup> secondary;
-
-  /// True if you took the sets to failure (couldn't do another rep).
-  bool toFailure;
 
   /// How hard the exercise felt, 1 (easy) to 10 (nothing left in the tank).
   int intensity;
@@ -89,7 +113,6 @@ class Exercise {
         'sets': sets.map((s) => s.toMap()).toList(),
         'primary': primary.map((m) => m.name).toList(),
         'secondary': secondary.map((m) => m.name).toList(),
-        'toFailure': toFailure,
         'intensity': intensity,
         'unilateral': unilateral,
       };
@@ -102,12 +125,18 @@ class Exercise {
       id: m['id'] as String? ?? 'old-$index',
       primary: _parseMuscles(m['primary']),
       secondary: _parseMuscles(m['secondary']),
-      toFailure: m['toFailure'] as bool? ?? false,
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
       unilateral: m['unilateral'] as bool? ?? false,
     );
+    // Older workouts marked the whole exercise as taken to failure.
+    final fallback = m['toFailure'] == true
+        ? SetOutcome.toFailure
+        : SetOutcome.completed;
     for (final s in (m['sets'] as List? ?? const [])) {
-      e.sets.add(SetEntry.fromMap(Map<String, dynamic>.from(s as Map)));
+      e.sets.add(SetEntry.fromMap(
+        Map<String, dynamic>.from(s as Map),
+        fallback: fallback,
+      ));
     }
     return e;
   }

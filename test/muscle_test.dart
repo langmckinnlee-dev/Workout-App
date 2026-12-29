@@ -5,16 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 Exercise _chestLift(
   List<(double, int)> sets, {
-  bool toFailure = false,
+  SetOutcome outcome = SetOutcome.completed,
   int intensity = 8,
 }) =>
     Exercise(
       'Bench Press',
       primary: [MuscleGroup.chest],
       secondary: [MuscleGroup.triceps],
-      toFailure: toFailure,
       intensity: intensity,
-    )..sets.addAll([for (final (w, r) in sets) SetEntry(weight: w, reps: r)]);
+    )..sets.addAll([
+        for (final (w, r) in sets)
+          SetEntry(weight: w, reps: r, outcome: outcome),
+      ]);
 
 double _chest(MuscleStats stats) => stats.scores[MuscleGroup.chest] ?? 0;
 
@@ -61,8 +63,18 @@ void main() {
       final normal = score(_chestLift([(200, 10)]));
       expect(score(_chestLift([(200, 10)], intensity: 10)),
           greaterThan(normal));
-      expect(score(_chestLift([(200, 10)], toFailure: true)),
+      expect(score(_chestLift([(200, 10)], outcome: SetOutcome.toFailure)),
           closeTo(normal * kFailureBonus, 1e-9));
+    });
+
+    test('a failed attempt is not a set or a new best', () {
+      final attempt = _chestLift([(300, 0)], outcome: SetOutcome.missed);
+      final alone = computeMuscleStats([attempt]);
+      expect(alone.isWorked(MuscleGroup.chest), isFalse);
+
+      final normal = _chestLift([(200, 10)]);
+      expect(_chest(computeMuscleStats([normal], history: [normal, attempt])),
+          _chest(computeMuscleStats([normal])));
     });
 
     test('helping muscles get less than the main muscle', () {
