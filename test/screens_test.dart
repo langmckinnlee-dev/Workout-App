@@ -6,6 +6,7 @@ import 'package:flutter_application_1/models/muscle_group.dart';
 import 'package:flutter_application_1/models/routine.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
+import 'package:flutter_application_1/screens/settings_page.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
 import 'package:flutter_application_1/theme.dart';
 import 'package:flutter_application_1/widgets/ui.dart';
@@ -195,6 +196,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, contains('Bench Press: 135 lb × 10'));
     expect(find.text('Nice work!'), findsNothing);
+  });
+
+  testWidgets('body weight is kept for each day', (tester) async {
+    addTearDown(() {
+      store.setBodyWeight(null);
+      store.weightLog.clear();
+    });
+    final before = DateTime(today.year, today.month, today.day - 9);
+    await open(tester, const SettingsPage());
+    await tester.tap(find.text('Body weight'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '180');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(store.weightLog, {dayKey(today): 180});
+
+    store.weightLog[before] = 184.5;
+    await tester.tap(find.text('Body weight'));
+    await tester.pumpAndSettle();
+    expect(find.text('Down 4.5 lb since ${shortDate(before)}'), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete weight').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(store.weightLog, {dayKey(today): 180});
+    expect(store.exportData(), contains(dayId(today)));
   });
 
   testWidgets('a note comes back the next time', (tester) async {

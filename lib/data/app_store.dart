@@ -67,6 +67,9 @@ class AppStore extends ChangeNotifier {
     /// Lowercased names of "Your exercises" the user removed from the picker.
   final Set<String> hiddenExercises = {};
 
+  /// What the user weighed on each day they entered it, in lb.
+  final Map<DateTime, double> weightLog = {};
+
   /// The user's saved routines, A to Z.
   List<Routine> routines = const [];
 
@@ -120,6 +123,7 @@ class AppStore extends ChangeNotifier {
     hiddenExercises.clear();
     exerciseEdits.clear();
     routines = const [];
+    weightLog.clear();
     loaded = false;
     _consentVersion = null;
     _uid = uid;
@@ -144,6 +148,13 @@ class AppStore extends ChangeNotifier {
       final edits = data?['exerciseEdits'] as Map? ?? const {};
       edits.forEach((k, v) =>
           exerciseEdits[k as String] = Map<String, dynamic>.from(v as Map));
+
+      weightLog.clear();
+      for (final MapEntry(:key, :value)
+          in ((data?['bodyWeights'] as Map?) ?? const {}).entries) {
+        final day = DateTime.tryParse(key as String);
+        if (day != null) weightLog[day] = (value as num).toDouble();
+      }
 
       _setRoutines([
         for (final r in (data?['routines'] as List?) ?? const [])
@@ -219,6 +230,10 @@ class AppStore extends ChangeNotifier {
       'email': email,
       'waterGoal': waterGoal,
       'bodyWeight': bodyWeight,
+      'bodyWeights': {
+        for (final day in weightLog.keys.toList()..sort())
+          dayId(day): weightLog[day],
+      },
       'restGoalSeconds': restGoal,
       'weeklyGoal': weeklyGoal,
       'agreedToTermsVersion': _consentVersion,
@@ -416,14 +431,25 @@ class AppStore extends ChangeNotifier {
     );
   }
 
-  /// Used for bodyweight sets saved from now on. Null clears it.
+  /// Used for bodyweight sets saved from now on, and kept as today's weight.
+  /// Null clears it, but not the weights of earlier days.
   void setBodyWeight(double? weight) {
+    final today = dayKey(DateTime.now());
     bodyWeight = weight;
+    if (weight != null) weightLog[today] = weight;
     notifyListeners();
-    _userDoc?.set(
-      {'bodyWeight': weight ?? FieldValue.delete()},
-      SetOptions(merge: true),
-    );
+    _userDoc?.set({
+      'bodyWeight': weight ?? FieldValue.delete(),
+      if (weight != null) 'bodyWeights': {dayId(today): weight},
+    }, SetOptions(merge: true));
+  }
+
+  void deleteWeight(DateTime day) {
+    weightLog.remove(day);
+    notifyListeners();
+    _userDoc?.set({
+      'bodyWeights': {dayId(day): FieldValue.delete()},
+    }, SetOptions(merge: true));
   }
 
     // ---- your custom exercises (picker only; past workouts are untouched) ----

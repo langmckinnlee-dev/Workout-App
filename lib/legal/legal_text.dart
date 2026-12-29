@@ -61,7 +61,7 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
           'the address of your profile picture, and an ID.',
       '- What you log: exercises, sets, weights, reps, times, distances, how '
           'hard it felt, your notes, and glasses of water.',
-      '- Your body weight, only if you enter it.',
+      '- Your body weight on each day you enter it, only if you do.',
       '- Your settings, routines and custom exercises, and when you agreed to '
           'this policy.',
       '- If you turn on sharing: the name you choose, your friend code, who '

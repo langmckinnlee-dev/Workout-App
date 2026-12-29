@@ -9,6 +9,7 @@ import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/delete_account.dart';
 import '../widgets/ui.dart';
+import '../widgets/weight_sheet.dart';
 import 'legal_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -173,7 +174,9 @@ class SettingsPage extends StatelessWidget {
               ),
               gap,
               Panel(
-                onTap: () => _editBodyWeight(context),
+                onTap: () => store.weightLog.isEmpty
+                    ? _editBodyWeight(context)
+                    : showWeightSheet(context, () => _editBodyWeight(context)),
                 child: Row(
                   children: [
                     const IconBadge(Icons.monitor_weight, color: kGreen),
@@ -184,8 +187,9 @@ class SettingsPage extends StatelessWidget {
                         children: [
                           Text('Body weight', style: title),
                           Text(
-                            'Counts toward volume in bodyweight exercises. '
-                            'Changing it only affects new sets.',
+                            'Tap to enter it or see how it changed. Counts '
+                            'toward volume in bodyweight exercises. Changing '
+                            'it only affects new sets.',
                             style: TextStyle(color: kMuted),
                           ),
                         ],
