@@ -1,11 +1,14 @@
 import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-
+import '../legal/legal_text.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
+import '../widgets/delete_account.dart';
 import '../widgets/ui.dart';
+import 'legal_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, this.name, this.email});
@@ -54,6 +57,14 @@ class SettingsPage extends StatelessWidget {
       ),
     );
     if (saved == true) store.setBodyWeight(double.tryParse(text.trim()));
+  }
+
+  Future<void> _copyData(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(
+        text: AppStore.instance.exportData(name: name, email: email)));
+    messenger.showSnackBar(const SnackBar(
+        content: Text('Copied. Paste it into a note or file to keep it.')));
   }
 
   @override
@@ -115,6 +126,8 @@ class SettingsPage extends StatelessWidget {
                       divisions: 15,
                       inactiveColor: kSurfaceHigh,
                       label: '${store.waterGoal}',
+                      semanticFormatterCallback: (v) =>
+                          'Daily water goal, ${v.round()} glasses',
                       onChanged: (v) => store.setWaterGoal(v.round()),
                     ),
                   ],
@@ -163,12 +176,67 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
+              gap,
+              Panel(
+                onTap: () => _copyData(context),
+                child: const Row(
+                  children: [
+                    IconBadge(Icons.copy),
+                    SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Copy my data', style: title),
+                          Text('Your log, settings, name and email, as text.',
+                              style: TextStyle(color: kMuted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              gap,
+              Panel(
+                onTap: () => deleteAccount(context),
+                child: const Row(
+                  children: [
+                    IconBadge(Icons.delete_forever, color: kRed),
+                    SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Delete my account', style: title),
+                          Text('Deletes your workouts and everything else.',
+                              style: TextStyle(color: kMuted)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: kMuted),
-                onPressed: () =>
-                    showLicensePage(context: context, applicationName: 'LiftLog'),
-                child: const Text('Open source licenses'),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final doc in kLegalDocuments)
+                    TextButton(
+                      onPressed: () => openLegal(context, doc),
+                      child: Text(doc.title),
+                    ),
+                  TextButton(
+                    onPressed: () => showLicensePage(
+                        context: context, applicationName: 'LiftLog'),
+                    child: const Text('Open source licenses'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                kContact,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: kMuted, fontSize: 13),
               ),
             ],
           ),

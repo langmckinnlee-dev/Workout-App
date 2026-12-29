@@ -13,7 +13,9 @@ with Flutter and Firebase.
 - Tap a muscle for its weekly sets, the exercises that worked it and tips
 - Calendar of past workouts
 - Daily water tracking with a goal
+- Cardio by time and distance
 - Google sign-in, with data synced through Firestore
+- Copy your data or delete your account in Settings
 
 ## Running it
 
@@ -41,14 +43,28 @@ flutter build web
 firebase deploy --only hosting
 ```
 
+## Privacy policy and terms
+
+The text is in `lib/legal/legal_text.dart`. Before publishing, fill in
+`kOperatorName` and `kContactEmail` there. After any change, update the web
+pages (`/privacy.html` and `/terms.html`) with:
+
+```
+dart run tool/legal_pages.dart
+```
+
+If the app starts to store something new or uses another service, change the
+policy too, and raise `kLegalVersion` so everyone is asked to agree again.
+
 ## Where things are
 
 | Folder         | Contents                                                |
 | -------------- | ------------------------------------------------------- |
 | `lib/data`     | Loads and saves the signed-in user's data               |
+| `lib/legal`    | Privacy policy and terms                                |
 | `lib/models`   | Workouts, preset exercises and the muscle scoring       |
 | `lib/screens`  | One file per page                                       |
-| `lib/services` | Google sign-in                                          |
+| `lib/services` | Google sign-in and deleting an account                  |
 | `lib/widgets`  | Exercise card, exercise picker, body diagram and charts |
 
 The settings that control the heatmap colours are near the top of

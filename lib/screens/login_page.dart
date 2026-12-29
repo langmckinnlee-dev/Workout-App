@@ -2,8 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
 import 'package:material_ui/material_ui.dart';
 
-
+import '../data/app_store.dart';
 import '../theme.dart';
+import '../widgets/consent_checks.dart';
 import '../widgets/ui.dart';
 
 /// No navigation code needed here: when sign-in succeeds, the auth gate in
@@ -16,6 +17,7 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  bool _agreed = false;
   bool _busy = false;
   String? _error;
 
@@ -24,20 +26,16 @@ class _LoginPageState extends State<LoginPage> {
       _busy = true;
       _error = null;
     });
+    final store = AppStore.instance..agreedAtSignIn = true;
     try {
       await AuthService.signInWithGoogle();
     } on FirebaseAuthException catch (e) {
-      const cancelled = {
-        'canceled',
-        'cancelled',
-        'popup-closed-by-user',
-        'web-context-canceled',
-        'web-context-cancelled',
-      };
-      if (!cancelled.contains(e.code) && mounted) {
+      store.agreedAtSignIn = false;
+      if (!AuthService.isCancelled(e) && mounted) {
         setState(() => _error = e.message ?? 'Sign-in failed (${e.code})');
       }
     } catch (e) {
+      store.agreedAtSignIn = false;
       if (mounted) setState(() => _error = 'Sign-in failed: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -93,16 +91,19 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     const SizedBox(height: 36),
                     _feature(Icons.accessibility_new, kOrange,
-                        'A heatmap of every muscle you work'),
+                        'A heatmap of 20 muscle groups'),
                     _feature(Icons.emoji_events, kGreen,
                         'Personal bests for every lift'),
                     _feature(Icons.timer_outlined, kBlue,
                         'Set and rest timers built in'),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 14),
+                    ConsentChecks(
+                        onChanged: (v) => setState(() => _agreed = v)),
+                    const SizedBox(height: 14),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(56)),
-                      onPressed: _busy ? null : _signIn,
+                      onPressed: _busy || !_agreed ? null : _signIn,
                       icon: _busy
                           ? const SizedBox(
                               width: 18,

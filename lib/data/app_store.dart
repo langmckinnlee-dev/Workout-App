@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_application_1/models/cardio_effort.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../legal/legal_text.dart';
 import '../models/history.dart' as history;
 import 'set_drafts.dart';
 import 'workout_timer.dart';
@@ -16,7 +18,7 @@ import 'workout_timer.dart';
 /// Holds the signed-in user's data and keeps it in sync with Firestore.
 ///
 /// Firestore layout (everything lives under the user's own id):
-///   users/{uid}                  -> { waterGoal: 8, bodyWeight: 180 }
+///   users/{uid}                  -> { waterGoal: 8, bodyWeight: 180, consent }
 ///   users/{uid}/days/{yyyy-MM-dd} -> { exercises: [...], water: 3 }
 ///
 /// When the signed-in user changes (log in, log off, switch account) the old
@@ -63,7 +65,34 @@ class AppStore extends ChangeNotifier {
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onUserChanged);
   }
 
-  void _onUserChanged(User? user) {
+  /// The version of the terms the user agreed to, or null until it has loaded.
+  int? _consentVersion;
+
+  /// True right after agreeing on the login page, until that is saved.
+  bool agreedAtSignIn = false;
+
+  /// True if the user still has to agree to the terms and privacy policy.
+  bool get needsConsent => (_consentVersion ?? kLegalVersion) < kLegalVersion;
+
+  /// Remembers that the user agreed to the current terms, and when.
+  Future<void> saveConsent() async {
+    agreedAtSignIn = false;
+    _consentVersion = kLegalVersion;
+    notifyListeners();
+    await _userDoc?.set({
+      'consent': {
+        'version': kLegalVersion,
+        'at': FieldValue.serverTimestamp(),
+      },
+    }, SetOptions(merge: true));
+  }
+
+  void _onUserChanged(User? user) => _load(user?.uid);
+
+  /// Loads the signed-in user's data again.
+  void reload() => _load(FirebaseAuth.instance.currentUser?.uid);
+
+  void _load(String? uid) {
     _profileSub?.cancel();
     _daysSub?.cancel();
     _workouts.clear();
@@ -75,12 +104,13 @@ class AppStore extends ChangeNotifier {
     hiddenExercises.clear();
     exerciseEdits.clear();
     loaded = false;
-    _uid = user?.uid;
+    _consentVersion = null;
+    _uid = uid;
     notifyListeners();
 
-    if (user == null) return;
+    if (uid == null) return;
 
-    final userDoc = _db.collection('users').doc(user.uid);
+    final userDoc = _db.collection('users').doc(uid);
 
     _profileSub = userDoc.snapshots().listen((snap) {
       final data = snap.data();
@@ -95,6 +125,11 @@ class AppStore extends ChangeNotifier {
       final edits = data?['exerciseEdits'] as Map? ?? const {};
       edits.forEach((k, v) =>
           exerciseEdits[k as String] = Map<String, dynamic>.from(v as Map));
+
+      final consent = data?['consent'] as Map?;
+      _consentVersion = (consent?['version'] as num?)?.toInt() ?? 0;
+      if (needsConsent && agreedAtSignIn) saveConsent();
+      agreedAtSignIn = false;
 
       notifyListeners();
     });
@@ -130,6 +165,49 @@ class AppStore extends ChangeNotifier {
       ..addAll(waters);
     loaded = true;
     notifyListeners();
+  }
+
+  /// Deletes everything stored for the user, on the server too.
+  Future<void> deleteEverything() async {
+    final uid = _uid;
+    if (uid == null) return;
+    _load(null); // stop listening, and stop anything else from being saved
+
+    final userDoc = _db.collection('users').doc(uid);
+    final days = await userDoc
+        .collection('days')
+        .get(const GetOptions(source: Source.server));
+    final docs = [for (final d in days.docs) d.reference, userDoc];
+    // One batch can hold 500.
+    for (var i = 0; i < docs.length; i += 400) {
+      final batch = _db.batch();
+      docs.skip(i).take(400).forEach(batch.delete);
+      await batch.commit();
+    }
+  }
+
+  /// The user's log and settings, as text they can keep.
+  String exportData({String? name, String? email}) {
+    final days = {..._workouts.keys, ..._water.keys}.toList()..sort();
+    return const JsonEncoder.withIndent('  ').convert({
+      'name': name,
+      'email': email,
+      'waterGoal': waterGoal,
+      'bodyWeight': bodyWeight,
+      'agreedToTermsVersion': _consentVersion,
+      'hiddenExercises': hiddenExercises.toList(),
+      'exerciseEdits': exerciseEdits,
+      'days': {
+        for (final day in days)
+          if (hasWorkout(day) || waterFor(day) > 0)
+            dayId(day): {
+              'exercises': [
+                for (final e in _workouts[day] ?? const <Exercise>[]) e.toMap(),
+              ],
+              'water': waterFor(day),
+            },
+      },
+    });
   }
 
   // ---- workouts ----------------------------------------------------------
