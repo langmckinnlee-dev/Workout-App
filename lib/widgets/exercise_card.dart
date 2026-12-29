@@ -2,6 +2,7 @@ import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/data/workout_timer.dart';
 import 'package:flutter_application_1/models/cardio.dart';
 import 'package:flutter_application_1/models/cardio_effort.dart';
+import 'package:flutter_application_1/models/history.dart';
 import 'package:flutter_application_1/models/muscle.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ class ExerciseCard extends StatefulWidget {
     required this.onDeleteExercise,
     this.bodyWeight,
     this.best,
+    this.last,
     this.customEquipment = const [],
     this.timer,
     this.onTimed,
@@ -40,6 +42,9 @@ class ExerciseCard extends StatefulWidget {
 
   /// The heaviest set so far with this equipment, if there is one.
   final ({double weight, int reps})? best;
+
+  /// What was done last time with this equipment, if there was a last time.
+  final Session? last;
 
   /// Equipment names the user has typed before, offered in the menu.
   final List<String> customEquipment;
@@ -82,14 +87,63 @@ class _ExerciseCardState extends State<ExerciseCard> {
     return 'Max effort';
   }
 
-  void _addSet() => setState(() => _drafts.add(SetDraft()));
+  void _addSet() => setState(_newDraft);
+
+  SetDraft _newDraft() {
+    final draft = SetDraft();
+    _drafts.add(draft);
+    _suggest(draft);
+    return draft;
+  }
+
+  /// Fills in the same set from last time. If there were fewer sets then, it
+  /// repeats the set before this one.
+  void _suggest(SetDraft draft) {
+    final i = _drafts.indexOf(draft);
+    void copy(SetEntry set) =>
+        draft.suggest(set, bodyweight: exercise.bodyweight);
+
+    final then = widget.last?.sets.elementAtOrNull(exercise.sets.length + i);
+    final before = exercise.sets.lastOrNull;
+    if (then != null && then.hasReps) {
+      copy(then);
+    } else if (i > 0) {
+      draft.suggestSameAs(_drafts[i - 1]);
+    } else if (before != null && before.hasReps) {
+      copy(before);
+    } else {
+      draft.clear();
+    }
+  }
+
+  /// Saves a change to the equipment or bodyweight. Last time's numbers are
+  /// then different, so sets the user hasn't touched are filled in again.
+  void _setupChanged() {
+    widget.onChanged?.call();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _drafts.where((d) => !d.touched).forEach(_suggest);
+    });
+  }
+
+  /// The sets that Save saves: every one up to the last the user did something
+  /// with. Suggestions after that are for sets still to come. If they haven't
+  /// touched any, it's the first one.
+  List<SetDraft> get _toSave {
+    final last = _drafts.lastIndexWhere(
+        (d) => d.touched || d.setSeconds != null || _isTiming(d));
+    return [
+      for (final d in _drafts.take(last < 0 ? 1 : last + 1))
+        if (!d.isBlank || d.outcome != SetOutcome.completed) d,
+    ];
+  }
 
   bool _isTiming(SetDraft d) => widget.timer?.isTiming(d) ?? false;
 
   /// Times the first set that hasn't been timed yet, adding one if needed.
   void _startSet() {
     var draft = _drafts.where((d) => d.setSeconds == null).firstOrNull;
-    if (draft == null) _drafts.add(draft = SetDraft());
+    draft ??= _newDraft();
     widget.timer!.startSet(draft); // also rebuilds this card
   }
 
@@ -111,7 +165,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
   Future<void> _deleteExercise() async {
     final saved = exercise.sets.length;
     final unsaved = _drafts
-        .where((d) => !d.isBlank || (exercise.isTimed && _isTiming(d)))
+        .where((d) =>
+            (d.touched && !d.isBlank) || (exercise.isTimed && _isTiming(d)))
         .length;
     void delete() {
       if (_drafts.any(_isTiming) ||
@@ -147,14 +202,13 @@ class _ExerciseCardState extends State<ExerciseCard> {
     if (ok) delete();
   }
 
-  /// Saves every filled-in set. Untouched blank ones stay on the card.
+  /// Saves the sets in [_toSave]. The others stay on the card.
   void _save() {
     final saved = <SetDraft>[];
     final sets = <SetEntry>[];
 
-    for (final d in _drafts) {
+    for (final d in _toSave) {
       final missed = d.outcome == SetOutcome.missed;
-      if (d.isBlank && d.outcome == SetOutcome.completed) continue;
 
       // Null means the box isn't filled in properly.
       double? weightIn(TextEditingController c) {
@@ -309,11 +363,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _inputLine(both ? 'Left' : '', d.weight, d.reps),
-                if (both) _inputLine('Right', d.rightWeight, d.rightReps),
+                _inputLine(both ? 'Left' : '', d, d.weight, d.reps),
+                if (both) _inputLine('Right', d, d.rightWeight, d.rightReps),
                 _outcomeButton(
                   d.outcome,
-                  (o) => setState(() => d.outcome = o),
+                  (o) => setState(() {
+                    d.outcome = o;
+                    d.touched = true;
+                  }),
                 ),
                 if (d.restSeconds != null) _timeText('Rest', d.restSeconds!),
                 if (d.setSeconds != null) _timeText('Set', d.setSeconds!),
@@ -335,9 +392,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
         child: Text(side, style: const TextStyle(color: kMuted)),
       );
 
-  /// One side's blank weight and reps boxes.
+  /// One side's weight and reps boxes. Suggested numbers are gray, and typing
+  /// replaces them.
   Widget _inputLine(
     String side,
+    SetDraft draft,
     TextEditingController weight,
     TextEditingController reps,
   ) {
@@ -345,8 +404,20 @@ class _ExerciseCardState extends State<ExerciseCard> {
           child: TextField(
             controller: c,
             keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: draft.touched ? Colors.white : kMuted,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
             decoration: InputDecoration(isDense: true, labelText: hint),
+            onTap: () {
+              if (draft.touched) return;
+              c.selection =
+                  TextSelection(baseOffset: 0, extentOffset: c.text.length);
+            },
+            onChanged: (_) {
+              if (!draft.touched) setState(() => draft.touched = true);
+            },
           ),
         );
 
@@ -589,6 +660,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   ': ${exercise.loadText(best.weight)} × ${best.reps}',
                   style: const TextStyle(color: kMuted, fontSize: 13),
                 ),
+              if (widget.last case final last?)
+                Text(
+                  'Last time: ${setsText(exercise, last.sets)}',
+                  style: const TextStyle(color: kMuted, fontSize: 13),
+                ),
             ],
           ),
         ),
@@ -604,6 +680,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
   Widget _actions() {
     final timer = widget.timer;
     final timing = _drafts.any(_isTiming);
+    final saving = _toSave;
+    // Says which sets it saves if some would stay on the card.
+    final saveLabel = saving.isEmpty || saving.length == _drafts.length
+        ? 'Save'
+        : saving.length > 1
+            ? 'Save ${saving.length} sets'
+            : 'Save set '
+                '${exercise.sets.length + _drafts.indexOf(saving.single) + 1}';
     Widget button(String label, IconData icon, VoidCallback onPressed) =>
         Expanded(
           child: FilledButton.icon(
@@ -641,7 +725,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             ),
             onPressed: _save,
             icon: const Icon(Icons.check),
-            label: const Text('Save'),
+            label: Text(saveLabel),
           ),
         ],
       ],
@@ -677,7 +761,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             ? null
             : (v) {
                 setState(() => set(v));
-                widget.onChanged?.call();
+                _setupChanged();
               },
       );
     }
@@ -715,7 +799,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       exercise.equipment = equipment;
       exercise.customEquipment = custom;
     });
-    widget.onChanged?.call();
+    _setupChanged();
   }
 
   /// Asks for the name of equipment that isn't in the list.

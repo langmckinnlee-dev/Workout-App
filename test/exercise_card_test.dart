@@ -11,8 +11,9 @@ final _day = DateTime(2026, 12, 14);
 /// Lists exercise cards the same way WorkoutPage does, without Firebase.
 /// Every save rebuilds the exercises from their maps, like Firestore does.
 class _TestPage extends StatefulWidget {
-  const _TestPage(this.exercises, this.drafts, this.timer);
+  const _TestPage(this.exercises, this.drafts, this.timer, this.past);
 
+  final Map<DateTime, List<Exercise>> past;
   final WorkoutTimer timer;
   final List<Exercise> exercises;
   final SetDrafts drafts;
@@ -42,7 +43,10 @@ class _TestPageState extends State<_TestPage> {
               exercise: e,
               drafts: widget.drafts.of(_day, e),
               bodyWeight: 180,
-              best: personalBest(widget.exercises, e),
+              best: personalBest(
+                  [...widget.past.values.expand((d) => d), ...widget.exercises],
+                  e),
+              last: lastTime(widget.past, e, _day),
               customEquipment: customEquipment(widget.exercises),
               timer: widget.timer,
               onDeleteSet: (index) {
@@ -72,13 +76,15 @@ void main() {
   });
   void wait(int seconds) => now = now.add(Duration(seconds: seconds));
 
-  Future<void> open(WidgetTester tester, List<Exercise> exercises) {
+  Future<void> open(WidgetTester tester, List<Exercise> exercises,
+      {Map<DateTime, List<Exercise>> past = const {}}) {
     // Tall enough to show three cards at once.
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     return tester
-        .pumpWidget(MaterialApp(home: _TestPage(exercises, drafts, timer)));
+        .pumpWidget(
+            MaterialApp(home: _TestPage(exercises, drafts, timer, past)));
   }
 
   Finder inCard(String name, Finder finder) => find.descendant(
@@ -241,6 +247,64 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(exercises, isEmpty);
+  });
+
+  final lastWeek = {
+    DateTime(2026, 12, 7): [
+      Exercise('Bench')
+        ..sets.addAll([
+          SetEntry(weight: 135, reps: 8),
+          SetEntry(weight: 145, reps: 6),
+        ]),
+    ],
+  };
+
+  testWidgets("last time's sets are shown and filled in", (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises, past: lastWeek);
+    expect(find.text('Last time: 135 lb × 8 · 145 lb × 6'), findsOneWidget);
+
+    for (var i = 0; i < 3; i++) {
+      await tapInCard(tester, 'Bench', find.text('Add set'));
+    }
+    // There was no third set, so it repeats the second.
+    expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((f) => f.controller!.text),
+        ['135', '8', '145', '6', '145', '6']);
+
+    // Only the first set has been done, so only that one is saved.
+    await tapInCard(tester, 'Bench', find.text('Save set 1'));
+    expect(exercises.single.sets.single.weight, 135);
+
+    // Changing the third means the second was done too.
+    await tester.enterText(find.byType(TextField).at(3), '5');
+    await tester.pump();
+    await tapInCard(tester, 'Bench', find.text('Save'));
+    expect(exercises.single.sets.map((s) => (s.weight, s.reps)),
+        [(135, 8), (145, 6), (145, 5)]);
+  });
+
+  testWidgets('filled-in sets follow the equipment', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises, past: lastWeek);
+    await tapInCard(tester, 'Bench', find.text('Add set'));
+    await tapInCard(tester, 'Bench', find.text('Equipment'));
+    await tester.tap(find.text('Dumbbell').last);
+    await tester.pumpAndSettle();
+
+    // 135 lb was with something else.
+    expect(find.textContaining('Last time'), findsNothing);
+    expect(find.text('135'), findsNothing);
+  });
+
+  testWidgets('numbers that were only filled in are not called unsaved',
+      (tester) async {
+    await open(tester, [Exercise('Bench')], past: lastWeek);
+    await tapInCard(tester, 'Bench', find.text('Add set'));
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    expect(inDialog('Nothing logged yet'), findsOneWidget);
   });
 
   testWidgets('a half-filled set is not saved or lost', (tester) async {

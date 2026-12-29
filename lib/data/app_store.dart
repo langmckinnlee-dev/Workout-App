@@ -245,6 +245,10 @@ class AppStore extends ChangeNotifier {
   List<String> get customEquipment =>
       history.customEquipment(_workouts.values.expand((day) => day));
 
+  /// What was done the last time before [day], with the same equipment.
+  history.Session? lastTime(Exercise exercise, DateTime day) =>
+      history.lastTime(_workouts, exercise, day);
+
   /// The most recent exercise with this name.
   Exercise? lastLogged(String name) => history.lastLogged(_workouts, name);
 

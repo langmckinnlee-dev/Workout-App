@@ -1,6 +1,61 @@
+import 'cardio_effort.dart';
 import 'workout.dart';
 
 String _name(Exercise e) => e.name.trim().toLowerCase();
+
+/// True if the numbers for [a] and [b] can be compared: the same exercise, done
+/// with the same equipment.
+bool _comparable(Exercise a, Exercise b) =>
+    _name(a) == _name(b) &&
+    a.equipmentKey == b.equipmentKey &&
+    a.bodyweight == b.bodyweight &&
+    a.isTimed == b.isTimed;
+
+/// Everything finished for one exercise on one day.
+typedef Session = ({DateTime day, List<SetEntry> sets});
+
+/// Each day [exercise] was done with the same equipment, oldest first.
+List<Session> sessionsOf(
+        Map<DateTime, List<Exercise>> workouts, Exercise exercise) =>
+    [
+      for (final MapEntry(key: day, value: exercises) in workouts.entries)
+        if (exercises.where((e) => e.isDone && _comparable(e, exercise))
+            case final done when done.isNotEmpty)
+          (day: day, sets: [for (final e in done) ...e.sets]),
+    ]..sort((a, b) => a.day.compareTo(b.day));
+
+/// The newest session of [exercise] from before [day], or null.
+Session? lastTime(Map<DateTime, List<Exercise>> workouts, Exercise exercise,
+        DateTime day) =>
+    sessionsOf(workouts, exercise)
+        .where((s) => s.day.isBefore(dayKey(day)))
+        .lastOrNull;
+
+/// What was done, e.g. "135 lb × 8, 8 · 145 lb × 6". Left and right are split
+/// with a slash. Attempts without a single rep are left out.
+String setsText(Exercise exercise, List<SetEntry> sets) {
+  if (exercise.isTimed) {
+    final seconds = sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0));
+    final meters = sets.fold(0.0, (sum, s) => sum + (s.meters ?? 0));
+    return [
+      formatSeconds(seconds),
+      if (meters > 0) formatDistance(meters, distanceUnitOf(exercise)),
+    ].join(' · ');
+  }
+  final groups = <(String, List<String>)>[];
+  for (final s in sets) {
+    if (!s.hasReps) continue;
+    final load = [
+      exercise.loadText(s.weight),
+      if (s.isUnilateral && s.rightWeight != s.weight)
+        exercise.loadText(s.rightWeight!),
+    ].join(' / ');
+    if (groups.lastOrNull?.$1 != load) groups.add((load, []));
+    groups.last.$2.add(s.isUnilateral ? '${s.reps}/${s.rightReps}' : '${s.reps}');
+  }
+  return [for (final (load, reps) in groups) '$load × ${reps.join(', ')}']
+      .join(' · ');
+}
 
 /// The heaviest set finished for [exercise] with the same equipment (more reps
 /// wins a tie), or null if there isn't one. For bodyweight exercises the
@@ -9,11 +64,7 @@ String _name(Exercise e) => e.name.trim().toLowerCase();
     Iterable<Exercise> history, Exercise exercise) {
   ({double weight, int reps})? best;
   for (final e in history) {
-    if (_name(e) != _name(exercise) ||
-        e.equipmentKey != exercise.equipmentKey ||
-        e.bodyweight != exercise.bodyweight) {
-      continue;
-    }
+    if (!_comparable(e, exercise)) continue;
     for (final s in e.sets) {
       for (final (weight, reps) in [
         (s.weight, s.reps),

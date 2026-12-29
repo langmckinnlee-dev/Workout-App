@@ -54,6 +54,43 @@ void main() {
     });
   });
 
+  test('last time is the newest earlier day with the same equipment', () {
+    final workouts = {
+      DateTime(2026, 12, 20): [_bench([SetEntry(weight: 150, reps: 5)])],
+      DateTime(2026, 12, 10): [_bench([SetEntry(weight: 145, reps: 5)])],
+      DateTime(2026, 12, 1): [_bench([SetEntry(weight: 135, reps: 5)])],
+      DateTime(2026, 12, 12): [
+        _bench([SetEntry(weight: 225, reps: 0, outcome: SetOutcome.missed)]),
+        _bench([SetEntry(weight: 60, reps: 9)], equipment: Equipment.dumbbell),
+      ],
+    };
+    final last = lastTime(workouts, _bench([]), DateTime(2026, 12, 20, 18))!;
+    expect(last.day, DateTime(2026, 12, 10));
+    expect(last.sets.single.weight, 145);
+    expect(lastTime(workouts, _bench([]), DateTime(2026, 12, 1)), isNull);
+  });
+
+  test('sets are written short', () {
+    String text(List<SetEntry> sets, {bool bodyweight = false}) =>
+        setsText(Exercise('X', bodyweight: bodyweight), sets);
+    expect(
+        text([
+          SetEntry(weight: 135, reps: 8),
+          SetEntry(weight: 135, reps: 7),
+          SetEntry(weight: 142.5, reps: 5),
+          SetEntry(weight: 185, reps: 0, outcome: SetOutcome.missed),
+        ]),
+        '135 lb × 8, 7 · 142.5 lb × 5');
+    expect(
+        text([SetEntry(weight: 40, reps: 9, rightWeight: 35, rightReps: 8)]),
+        '40 lb / 35 lb × 9/8');
+    expect(text([SetEntry(weight: 0, reps: 12)], bodyweight: true), 'BW × 12');
+    expect(
+        setsText(Exercise('Treadmill', cardio: true),
+            [SetEntry.time(600), SetEntry.time(150, meters: 1609.344)]),
+        '12:30 · 1 mi');
+  });
+
   test('last logged finds the newest day, whatever the map order', () {
     final workouts = {
       DateTime(2026, 12, 10): [_bench([], equipment: Equipment.dumbbell)],

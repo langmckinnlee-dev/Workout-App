@@ -18,6 +18,10 @@ class SetDraft {
   final rightReps = TextEditingController();
   SetOutcome outcome = SetOutcome.completed;
 
+  /// True once the user has changed something. Until then the boxes only hold
+  /// a suggestion (see [suggest]).
+  bool touched = false;
+
   /// How long the set took and the rest before it, if they were timed.
   int? setSeconds;
   int? restSeconds;
@@ -26,15 +30,39 @@ class SetDraft {
   double? meters;
   DistanceUnit? distanceUnit;
 
-  /// True if nothing has been typed in any box.
-  bool get isBlank => [weight, reps, rightWeight, rightReps]
-      .every((c) => c.text.trim().isEmpty);
+  List<TextEditingController> get _boxes =>
+      [weight, reps, rightWeight, rightReps];
+
+  /// True if there is nothing in any box.
+  bool get isBlank => _boxes.every((c) => c.text.trim().isEmpty);
+
+  /// Fills the boxes with the numbers of an earlier set. If that one had no
+  /// right side, both sides get the same.
+  void suggest(SetEntry set, {required bool bodyweight}) {
+    String load(double w) => bodyweight && w == 0 ? '' : formatWeight(w);
+    weight.text = load(set.weight);
+    reps.text = '${set.reps}';
+    rightWeight.text = load(set.rightWeight ?? set.weight);
+    rightReps.text = '${set.rightReps ?? set.reps}';
+  }
+
+  /// Suggests what is typed in [other].
+  void suggestSameAs(SetDraft other) {
+    for (final (i, box) in _boxes.indexed) {
+      box.text = other._boxes[i].text;
+    }
+  }
+
+  void clear() {
+    for (final box in _boxes) {
+      box.clear();
+    }
+  }
 
   void dispose() {
-    weight.dispose();
-    reps.dispose();
-    rightWeight.dispose();
-    rightReps.dispose();
+    for (final box in _boxes) {
+      box.dispose();
+    }
   }
 }
 

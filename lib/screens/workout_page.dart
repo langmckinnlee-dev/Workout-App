@@ -25,6 +25,7 @@ Future<bool> addExerciseTo(BuildContext context, DateTime date) async {
     exercise.customEquipment = last.customEquipment;
     exercise.distanceUnit = last.distanceUnit;
     exercise.bodyweight = exercise.bodyweight || last.bodyweight;
+    exercise.unilateral = exercise.unilateral || last.unilateral;
   }
   store.exercisesFor(date).add(exercise);
   store.saveDay(date);
@@ -138,6 +139,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             drafts: _store.drafts.of(widget.date, e),
                             bodyWeight: _store.bodyWeight,
                             best: _store.personalBest(e),
+                            last: _store.lastTime(e, widget.date),
                             customEquipment: _store.customEquipment,
                             timer: _timed ? _store.timer : null,
                             onTimed: (draft) => _store.saveTime(date, draft),
