@@ -39,10 +39,10 @@ class SetEntry {
     this.meters,
   });
 
-  final double weight;
-  final int reps;
-  final double? rightWeight;
-  final int? rightReps;
+  double weight;
+  int reps;
+  double? rightWeight;
+  int? rightReps;
   SetOutcome outcome;
 
   /// What you weighed when you did this set, if it was a bodyweight exercise.

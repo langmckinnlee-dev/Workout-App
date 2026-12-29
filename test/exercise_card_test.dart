@@ -356,6 +356,42 @@ void main() {
         [SetOutcome.completed, SetOutcome.toFailure]);
   });
 
+  testWidgets('the numbers of a saved set can be changed', (tester) async {
+    final exercises = [
+      Exercise('Bench')
+        ..sets.addAll([
+          SetEntry(weight: 1350, reps: 8, setSeconds: 40),
+          SetEntry(weight: 145, reps: 6, rightWeight: 140, rightReps: 5),
+        ]),
+    ];
+    await open(tester, exercises);
+    Finder box(int i) => find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField)).at(i);
+
+    await tester.tap(find.text('1350 lb × 8'));
+    await tester.pumpAndSettle();
+    await tester.enterText(box(0), '');
+    await tester.pump();
+    await tester.tap(find.text('Save')); // does nothing while a box is empty
+    await tester.pumpAndSettle();
+    await tester.enterText(box(0), '135');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final first = exercises.single.sets.first;
+    expect((first.weight, first.reps, first.setSeconds), (135, 8, 40));
+
+    await tester.tap(find.text('140 lb × 5'));
+    await tester.pumpAndSettle();
+    await tester.enterText(box(3), '6');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final second = exercises.single.sets.last;
+    expect((second.weight, second.reps, second.rightWeight, second.rightReps),
+        (145, 6, 140, 6));
+  });
+
   testWidgets('a bodyweight set only needs reps', (tester) async {
     final exercises = [Exercise('Pull-Up', bodyweight: true)];
     await open(tester, exercises);

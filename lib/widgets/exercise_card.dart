@@ -11,6 +11,7 @@ import '../theme.dart';
 import 'cardio_log.dart';
 import 'confirm_dialog.dart';
 import 'muscle_sheet.dart';
+import 'set_fields.dart';
 import 'ui.dart';
 
 class ExerciseCard extends StatefulWidget {
@@ -153,6 +154,23 @@ class _ExerciseCardState extends State<ExerciseCard> {
     WidgetsBinding.instance.addPostFrameCallback((_) => d.dispose());
   }
 
+  Future<void> _editSet(int i) async {
+    final numbers = await showEditSetDialog(
+      context,
+      title: 'Edit set ${i + 1}',
+      set: exercise.sets[i],
+      bodyweight: exercise.bodyweight,
+    );
+    // The sets may have been reloaded while the dialog was open.
+    if (numbers == null || !mounted || i >= exercise.sets.length) return;
+    setState(() => exercise.sets[i]
+      ..weight = numbers.weight
+      ..reps = numbers.reps
+      ..rightWeight = numbers.rightWeight
+      ..rightReps = numbers.rightReps);
+    widget.onChanged?.call();
+  }
+
   Future<void> _deleteSet(int i) async {
     final ok = await confirmDelete(
       context,
@@ -208,33 +226,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final sets = <SetEntry>[];
 
     for (final d in _toSave) {
-      final missed = d.outcome == SetOutcome.missed;
-
-      // Null means the box isn't filled in properly.
-      double? weightIn(TextEditingController c) {
-        final text = c.text.trim();
-        if (exercise.bodyweight && text.isEmpty) return 0; // nothing added
-        final w = double.tryParse(text);
-        return w == null || w < 0 ? null : w;
-      }
-
-      int? repsIn(TextEditingController c) {
-        final text = c.text.trim();
-        if (missed && text.isEmpty) return 0; // no rep went up
-        final r = int.tryParse(text);
-        return r == null || r < (missed ? 0 : 1) ? null : r;
-      }
-
-      final both = exercise.unilateral;
-      final w = weightIn(d.weight);
-      final r = repsIn(d.reps);
-      final rw = both ? weightIn(d.rightWeight) : null;
-      final rr = both ? repsIn(d.rightReps) : null;
-
-      if (w == null || r == null || (both && (rw == null || rr == null))) {
+      final numbers = readSet(d,
+          bodyweight: exercise.bodyweight, bothSides: exercise.unilateral);
+      if (numbers == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(missed
+            content: Text(d.outcome == SetOutcome.missed
                 ? 'Enter the weight you attempted, then save.'
                 : 'Fill in every box in the set, then save.'),
           ),
@@ -244,10 +241,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
       saved.add(d);
       sets.add(SetEntry(
-        weight: w,
-        reps: r,
-        rightWeight: rw,
-        rightReps: rr,
+        weight: numbers.weight,
+        reps: numbers.reps,
+        rightWeight: numbers.rightWeight,
+        rightReps: numbers.rightReps,
         outcome: d.outcome,
         bodyWeight: exercise.bodyweight ? widget.bodyWeight : null,
         setSeconds:
@@ -346,7 +343,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   /// The blank box for one set that hasn't been saved.
   Widget _draftBox(int number, SetDraft d) {
-    final both = exercise.unilateral;
     return Container(
       key: ObjectKey(d),
       margin: const EdgeInsets.only(top: 10),
@@ -363,8 +359,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _inputLine(both ? 'Left' : '', d, d.weight, d.reps),
-                if (both) _inputLine('Right', d, d.rightWeight, d.rightReps),
+                SetFields(
+                  draft: d,
+                  bodyweight: exercise.bodyweight,
+                  bothSides: exercise.unilateral,
+                  onChanged: () => setState(() {}),
+                ),
                 _outcomeButton(
                   d.outcome,
                   (o) => setState(() {
@@ -387,53 +387,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  Widget _sideName(String side) => SizedBox(
-        width: 46,
-        child: Text(side, style: const TextStyle(color: kMuted)),
-      );
-
-  /// One side's weight and reps boxes. Suggested numbers are gray, and typing
-  /// replaces them.
-  Widget _inputLine(
-    String side,
-    SetDraft draft,
-    TextEditingController weight,
-    TextEditingController reps,
-  ) {
-    Widget box(TextEditingController c, String hint, bool decimal) => Expanded(
-          child: TextField(
-            controller: c,
-            keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-            style: TextStyle(
-              color: draft.touched ? Colors.white : kMuted,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-            decoration: InputDecoration(isDense: true, labelText: hint),
-            onTap: () {
-              if (draft.touched) return;
-              c.selection =
-                  TextSelection(baseOffset: 0, extentOffset: c.text.length);
-            },
-            onChanged: (_) {
-              if (!draft.touched) setState(() => draft.touched = true);
-            },
-          ),
-        );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          if (side.isNotEmpty) _sideName(side),
-          box(weight, exercise.bodyweight ? '+ lb' : 'lb', true),
-          const SizedBox(width: 8),
-          box(reps, 'reps', false),
-        ],
-      ),
-    );
-  }
-
   Widget _timeText(String label, int seconds) => Text(
         '$label ${formatSeconds(seconds)}',
         style: const TextStyle(color: kMuted, fontSize: 13),
@@ -442,8 +395,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
   /// One line of a set, e.g. "135 lb × 8", after the side name if there is one.
   Widget _setLine(String side, double weight, int reps) => Row(
         children: [
-          if (side.isNotEmpty) _sideName(side),
-          Expanded(
+          if (side.isNotEmpty) SideName(side),
+          Flexible(
             child: Text.rich(
               TextSpan(
                 text: exercise.loadText(weight),
@@ -479,13 +432,32 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 Row(
                   children: [
                     Expanded(
-                      child: Column(
-                        children: [
-                          _setLine(
-                              s.isUnilateral ? 'Left' : '', s.weight, s.reps),
-                          if (s.isUnilateral)
-                            _setLine('Right', s.rightWeight!, s.rightReps!),
-                        ],
+                      child: Tooltip(
+                        message: 'Edit set',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _editSet(i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Column(
+                                    children: [
+                                      _setLine(s.isUnilateral ? 'Left' : '',
+                                          s.weight, s.reps),
+                                      if (s.isUnilateral)
+                                        _setLine('Right', s.rightWeight!,
+                                            s.rightReps!),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(Icons.edit, size: 15, color: kMuted),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                     if (isBest)
