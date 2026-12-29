@@ -68,7 +68,7 @@ Map<MuscleGroup, DateTime> lastTrained(
   for (final MapEntry(key: day, value: exercises) in workouts.entries) {
     if (day.isAfter(today)) continue;
     for (final e in exercises) {
-      if (!e.sets.any((s) => s.hasReps)) continue;
+      if (!e.isDone) continue;
       final target = targetOf(e);
       for (final m in [...?target?.primary, ...?target?.secondary]) {
         final before = last[m];

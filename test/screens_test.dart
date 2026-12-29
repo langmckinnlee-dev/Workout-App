@@ -112,19 +112,82 @@ void main() {
     expect(find.text('Start set'), findsOneWidget);
   });
 
-  testWidgets('a custom exercise gets capital letters', (tester) async {
+  Future<void> openCustom(WidgetTester tester, String name) async {
     await open(tester, WorkoutPage(date: today));
+    // Tall enough to show the whole form.
+    tester.view.physicalSize = const Size(520, 2400);
     await tester.tap(find.text('Exercise'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Custom exercise'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'smith machine lunge ');
+    await tester.enterText(find.byType(TextField), name);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Add exercise').last, 200,
-        scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('Add exercise').last);
+  }
+
+  /// Presses the button at the bottom of the custom form.
+  Future<void> press(WidgetTester tester, String label) async {
+    await tester.pump(); // the button depends on what was just tapped
+    await tester.tap(find.widgetWithText(FilledButton, label));
     await tester.pumpAndSettle();
-    expect(store.exercisesFor(today).single.name, 'Smith Machine Lunge');
+  }
+
+  testWidgets('a custom exercise needs a primary muscle', (tester) async {
+    await openCustom(tester, 'smith machine lunge ');
+    await press(tester, 'Add exercise');
+    expect(store.exercisesFor(today), isEmpty);
+    expect(find.text('Choose at least one primary muscle, or Cardio.'),
+        findsOneWidget);
+
+    // Twice makes it a secondary muscle, which isn't enough.
+    final quads = find.widgetWithText(ActionChip, 'Quads');
+    await tester.tap(quads);
+    await tester.pump();
+    await tester.tap(quads);
+    await press(tester, 'Add exercise');
+    expect(store.exercisesFor(today), isEmpty);
+
+    final glutes = find.widgetWithText(ActionChip, 'Glutes');
+    await tester.tap(glutes);
+    await press(tester, 'Add exercise');
+    final added = store.exercisesFor(today).single;
+    expect(added.name, 'Smith Machine Lunge'); // with capital letters
+    expect(added.primary, [MuscleGroup.glutes]);
+    expect(added.secondary, [MuscleGroup.quads]);
+  });
+
+  testWidgets('cardio can be added with or without muscles', (tester) async {
+    await openCustom(tester, 'zumba');
+    await tester.tap(find.widgetWithText(ActionChip, 'Cardio'));
+    await tester.pump();
+    expect(find.text('Choose at least one primary muscle, or Cardio.'),
+        findsNothing);
+    await tester.tap(find.widgetWithText(ActionChip, 'Calves'));
+    await press(tester, 'Add exercise');
+    final added = store.exercisesFor(today).single;
+    expect(added.cardio, isTrue);
+    expect(added.primary, [MuscleGroup.calves]);
+    expect(find.text('Start'), findsOneWidget); // time instead of sets
+    expect(find.text('Add set'), findsNothing);
+  });
+
+  testWidgets('an old exercise without muscles asks for them first',
+      (tester) async {
+    store.exercisesFor(DateTime(2026)).add(Exercise('Zzz'));
+    addTearDown(() {
+      store.exercisesFor(DateTime(2026)).clear();
+      store.exerciseEdits.clear();
+    });
+    await open(tester, WorkoutPage(date: today));
+    tester.view.physicalSize = const Size(520, 2400);
+    await tester.tap(find.text('Exercise'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zzz'));
+    await tester.pumpAndSettle();
+    expect(store.exercisesFor(today), isEmpty);
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Lats'));
+    await press(tester, 'Save and add');
+    expect(store.exercisesFor(today).single.primary, [MuscleGroup.lats]);
   });
 
   testWidgets('exercises are found by group, name or muscle', (tester) async {

@@ -1,32 +1,17 @@
 import 'dart:math' as math;
 
+import 'cardio.dart';
 import 'muscle.dart';
 import 'workout.dart';
 
-RegExp _words(List<String> words) =>
-    RegExp(r'\b(?:' + words.map(RegExp.escape).join('|') + r')(?:s|es)?\b');
-
-String _simple(String name) =>
-    name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
-
-final _cardio = _words([
-  'cardio', 'hiit', 'treadmill', 'run', 'running', 'jog', 'jogging', 'sprint',
-  'bike', 'biking', 'cycling', 'elliptical', 'stairmaster', 'stair master',
-  'stair climber', 'stair', 'rowing', 'rower', 'jump rope', 'swim', 'swimming',
-  'hike', 'hiking', 'incline walk', 'treadmill walk', 'walking', 'walk',
-]);
-
-/// Walks that are strength exercises.
-final _notCardio = _words(['lunge', 'farmer', 'band', 'monster']);
-
-final _isolation = _words([
+final _isolation = wordPattern([
   'curl', 'extension', 'hyperextension', 'fly', 'flye', 'flies', 'raise',
   'pushdown', 'push down', 'kickback', 'shrug', 'calf', 'calves', 'crunch',
   'pec deck', 'face pull', 'pullover', 'straight arm', 'skull crusher',
   'crossover', 'abduction', 'adduction', 'plank', 'twist',
 ]);
 
-final _compound = _words([
+final _compound = wordPattern([
   'squat', 'deadlift', 'rdl', 'bench', 'press', 'row', 'pull up', 'pullup',
   'chin up', 'chinup', 'pulldown', 'pull down', 'dip', 'lunge', 'thrust',
   'clean', 'snatch', 'push up', 'pushup', 'step up', 'good morning',
@@ -34,13 +19,8 @@ final _compound = _words([
 
 /// True for lifts that move more than one joint, like a squat or a row.
 bool isCompound(String exerciseName) {
-  final name = _simple(exerciseName);
+  final name = simpleName(exerciseName);
   return !_isolation.hasMatch(name) && _compound.hasMatch(name);
-}
-
-bool _isCardio(String exerciseName) {
-  final name = _simple(exerciseName);
-  return _cardio.hasMatch(name) && !_notCardio.hasMatch(name);
 }
 
 /// The kinds of workout. Each has its own color in the calendar (theme.dart).
@@ -81,7 +61,7 @@ List<WorkoutType> workoutTypes(List<Exercise> exercises) {
     // Before anything is logged, go by the exercises alone.
     final sets = anySets ? e.sets.length : 1;
     if (sets == 0) continue;
-    if (_isCardio(e.name)) {
+    if (isCardio(e)) {
       cardio = true;
       continue;
     }

@@ -84,7 +84,7 @@ final Map<String, PresetExercise> _presets = {
 /// The muscles of the ready-made exercise with this name, if there is one.
 MuscleTarget? presetTargetFor(String exerciseName) {
   final preset = _presets[exerciseName.trim().toLowerCase()];
-  return preset == null
+  return preset == null || preset.cardio
       ? null
       : MuscleTarget(preset.primary, preset.secondary);
 }

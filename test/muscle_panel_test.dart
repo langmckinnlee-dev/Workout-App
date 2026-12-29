@@ -68,8 +68,8 @@ void main() {
     ]);
     // 5 helping sets count as 2.5.
     expect(found, [
-      (name: 'Bench Press', sets: 5, main: false),
-      (name: 'Tricep Pushdown', sets: 2, main: true),
+      (name: 'Bench Press', sets: 5, seconds: 0, main: false),
+      (name: 'Tricep Pushdown', sets: 2, seconds: 0, main: true),
     ]);
   });
 

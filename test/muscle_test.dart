@@ -59,6 +59,33 @@ void main() {
       expect(stats.scores, isEmpty);
     });
 
+    test('10 minutes of cardio count as one set', () {
+      final run = Exercise('Running',
+          cardio: true,
+          primary: [MuscleGroup.quads],
+          secondary: [MuscleGroup.glutes])
+        ..sets.addAll([SetEntry.time(900), SetEntry.time(300, pause: 60)]);
+      final stats = computeMuscleStats([run]);
+      expect(stats.setsPerWeek(MuscleGroup.quads), 2);
+      expect(stats.setsPerWeek(MuscleGroup.glutes), 1);
+      expect(stats.intensity(MuscleGroup.quads), greaterThan(0));
+    });
+
+    test('cardio without muscles is not reported as unknown', () {
+      final stats = computeMuscleStats([
+        for (final e in [
+          Exercise('Zumba', cardio: true),
+          Exercise('Incline Walk'),
+          Exercise('Treadmill'),
+        ])
+          e..sets.add(e.isTimed
+              ? SetEntry.time(600)
+              : SetEntry(weight: 0, reps: 10)),
+      ]);
+      expect(stats.unmapped, isEmpty);
+      expect(stats.scores, isEmpty);
+    });
+
     test('chosen muscles win over the name', () {
       final e = Exercise('Leg Curl', primary: [MuscleGroup.calves])
         ..sets.add(SetEntry(weight: 50, reps: 10));

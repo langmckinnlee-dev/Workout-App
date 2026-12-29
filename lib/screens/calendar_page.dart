@@ -243,6 +243,8 @@ class _CalendarPageState extends State<CalendarPage> {
     final exercises = store.exercisesFor(day);
     final types = workoutTypes(exercises);
     final topSet = topCompoundSet(exercises);
+    final volume = store.volumeFor(day);
+    final cardio = cardioSeconds(exercises);
     return Panel(
       padding: const EdgeInsets.all(14),
       onTap: () => _openDay(day),
@@ -281,7 +283,11 @@ class _CalendarPageState extends State<CalendarPage> {
                   ),
                 const SizedBox(height: 2),
                 Text(
-                  '${shortDate(day)} · ${formatNumber(store.volumeFor(day))} lb',
+                  [
+                    shortDate(day),
+                    if (volume > 0 || cardio == 0) '${formatNumber(volume)} lb',
+                    if (cardio > 0) '${formatMinutes(cardio)} cardio',
+                  ].join(' · '),
                   style: const TextStyle(color: kMuted),
                 ),
               ],

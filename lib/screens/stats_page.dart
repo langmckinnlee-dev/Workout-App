@@ -83,7 +83,9 @@ class _StatsPageState extends State<StatsPage> {
     final started = store.hasWorkout(today);
     final exercises =
         started ? store.exercisesFor(today) : const <Exercise>[];
-    final sets = exercises.fold<int>(0, (n, e) => n + e.sets.length);
+    final sets = countSets(exercises);
+    final volume = store.volumeFor(today);
+    final cardio = cardioSeconds(exercises);
     final past = store.workoutDays();
 
     return Container(
@@ -106,7 +108,9 @@ class _StatsPageState extends State<StatsPage> {
           const SizedBox(height: 4),
           Text(
             started
-                ? '${formatNumber(store.volumeFor(today))} lb'
+                ? volume == 0 && cardio > 0
+                    ? '${formatMinutes(cardio)} of cardio'
+                    : '${formatNumber(volume)} lb'
                 : 'Ready to lift?',
             style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900),
           ),
@@ -114,6 +118,7 @@ class _StatsPageState extends State<StatsPage> {
             started
                 ? '${_count(exercises.length, 'exercise')} · '
                     '${_count(sets, 'set')}'
+                    '${cardio > 0 ? ' · ${formatMinutes(cardio)} cardio' : ''}'
                 : past.isEmpty
                     ? 'Log a workout and watch your muscles light up.'
                     : 'Last workout: ${shortDate(past.first)}',

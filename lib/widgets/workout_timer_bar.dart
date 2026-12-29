@@ -39,7 +39,18 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
         builder: (context, _) {
           final timer = widget.timer;
           if (!timer.isTimingSet && !timer.isResting) return const SizedBox();
-          final color = timer.isTimingSet ? kBlue : kGreen;
+          final cardio = timer.isTimingCardio || timer.isCardioPaused;
+          final color = timer.isTimingSet
+              ? kBlue
+              : cardio
+                  ? kOrange
+                  : kGreen;
+          final label = switch ((timer.isTimingSet, cardio)) {
+            (true, true) => 'Cardio',
+            (true, false) => 'Set',
+            (false, true) => 'Paused',
+            (false, false) => 'Rest',
+          };
           return Container(
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
@@ -53,7 +64,7 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${timer.isTimingSet ? 'Set' : 'Rest'}  '
+                    '$label  '
                     '${formatSeconds(timer.elapsed.inSeconds)}',
                     style: TextStyle(
                       color: color,
@@ -67,12 +78,13 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                 if (timer.isTimingSet)
                   TextButton(
                     onPressed: timer.finishSet,
-                    child: const Text('Finish set'),
+                    child: Text(cardio ? 'Pause' : 'Finish set'),
                   ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  tooltip: 'Cancel timer',
-                  onPressed: timer.stop,
+                  icon: Icon(cardio ? Icons.check : Icons.close, size: 18),
+                  tooltip: cardio ? 'Finish cardio' : 'Cancel timer',
+                  // Cardio is always kept, so a long run can't be lost.
+                  onPressed: cardio ? timer.finish : timer.stop,
                 ),
               ],
             ),

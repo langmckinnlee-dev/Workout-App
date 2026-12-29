@@ -52,6 +52,10 @@ class SetEntry {
   /// How long you rested before this set, if it was timed.
   final int? restSeconds;
 
+  /// A stretch of cardio, and the pause before it.
+  SetEntry.time(int seconds, {int? pause})
+      : this(weight: 0, reps: 0, setSeconds: seconds, restSeconds: pause);
+
   /// Everything lifted per rep (on the left side if unilateral).
   double get totalLoad => weight + (bodyWeight ?? 0);
 
@@ -103,6 +107,7 @@ class Exercise {
     this.intensity = 8,
     this.unilateral = false,
     this.bodyweight = false,
+    this.cardio,
     this.equipment,
     this.customEquipment,
   }) : id = id ?? _newId();
@@ -130,6 +135,12 @@ class Exercise {
   /// weight you added, if any.
   bool bodyweight;
 
+  /// True for cardio, which is logged by time instead of sets (see
+  /// [SetEntry.time]). Null for workouts from before this could be chosen.
+  final bool? cardio;
+
+  bool get isTimed => cardio ?? false;
+
   /// What it was done with, or null if not chosen.
   Equipment? equipment;
 
@@ -154,6 +165,13 @@ class Exercise {
     return weight == 0 ? 'BW' : 'BW + $lb';
   }
 
+  /// Seconds of cardio, without the pauses.
+  int get seconds =>
+      isTimed ? sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0)) : 0;
+
+  /// True once there is any work logged. Failed attempts don't count.
+  bool get isDone => isTimed ? seconds > 0 : sets.any((s) => s.hasReps);
+
   /// "Volume" = load x reps, summed over every set (and both sides).
   double get volume => sets.fold<double>(0, (sum, s) => sum + s.volume);
 
@@ -166,6 +184,7 @@ class Exercise {
         'intensity': intensity,
         'unilateral': unilateral,
         'bodyweight': bodyweight,
+        if (cardio != null) 'cardio': cardio,
         if (equipment != null) 'equipment': equipment!.name,
         if (customEquipment != null) 'customEquipment': customEquipment,
       };
@@ -183,6 +202,7 @@ class Exercise {
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
       unilateral: m['unilateral'] as bool? ?? false,
       bodyweight: m['bodyweight'] as bool? ?? false,
+      cardio: m['cardio'] as bool?,
       equipment: Equipment.values.asNameMap()[m['equipment']],
       customEquipment: m['customEquipment'] as String?,
     );
@@ -220,9 +240,26 @@ String formatWeight(double w) =>
 String formatNumber(num n) => n.round().toString().replaceAllMapped(
     RegExp(r'\d(?=(\d{3})+$)'), (m) => '${m[0]},');
 
-/// 95 -> "1:35"
-String formatSeconds(int seconds) =>
-    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+/// 95 -> "1:35", 3700 -> "1:01:40"
+String formatSeconds(int seconds) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final minutes = seconds ~/ 60;
+  return minutes < 60
+      ? '$minutes:${two(seconds % 60)}'
+      : '${minutes ~/ 60}:${two(minutes % 60)}:${two(seconds % 60)}';
+}
+
+/// 1930 -> "32 min"
+String formatMinutes(int seconds) =>
+    seconds < 60 ? '$seconds sec' : '${(seconds / 60).round()} min';
+
+/// Seconds of cardio in all of [exercises].
+int cardioSeconds(Iterable<Exercise> exercises) =>
+    exercises.fold(0, (sum, e) => sum + e.seconds);
+
+/// Sets in all of [exercises]. Cardio doesn't have any.
+int countSets(Iterable<Exercise> exercises) =>
+    exercises.fold(0, (sum, e) => sum + (e.isTimed ? 0 : e.sets.length));
 
 /// Strips the time so the same calendar day always gives the same map key.
 DateTime dayKey(DateTime d) => DateTime(d.year, d.month, d.day);

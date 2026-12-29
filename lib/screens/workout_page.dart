@@ -60,7 +60,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
       listenable: _store,
       builder: (context, _) {
         final exercises = _exercises;
-        final sets = exercises.fold<int>(0, (n, e) => n + e.sets.length);
+        final sets = countSets(exercises);
+        final volume = _store.volumeFor(widget.date);
+        final cardio = cardioSeconds(exercises);
+        final date = widget.date; // this page may be closed when a time ends
 
         return Scaffold(
           appBar: PageAppBar(
@@ -75,17 +78,22 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     children: [
                       Expanded(
                         flex: 2,
-                        child: BigStat(
-                          '${formatNumber(_store.volumeFor(widget.date))} lb',
-                          'total volume',
-                        ),
+                        child: volume == 0 && cardio > 0
+                            ? BigStat(formatMinutes(cardio), 'of cardio')
+                            : BigStat('${formatNumber(volume)} lb',
+                                'total volume'),
                       ),
                       Expanded(
                         child: BigStat('$sets', sets == 1 ? 'set' : 'sets'),
                       ),
                       Expanded(
-                        child: BigStat('${exercises.length}',
-                            exercises.length == 1 ? 'exercise' : 'exercises'),
+                        child: volume > 0 && cardio > 0
+                            ? BigStat(formatMinutes(cardio), 'cardio')
+                            : BigStat(
+                                '${exercises.length}',
+                                exercises.length == 1
+                                    ? 'exercise'
+                                    : 'exercises'),
                       ),
                     ],
                   ),
@@ -109,6 +117,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             best: _store.personalBest(e),
                             customEquipment: _store.customEquipment,
                             timer: _timed ? _store.timer : null,
+                            onTimed: (draft) => _store.saveTime(date, draft),
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);

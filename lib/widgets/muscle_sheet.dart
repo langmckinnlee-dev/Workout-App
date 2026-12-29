@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/cardio.dart';
 import '../models/exercise_library.dart';
 import '../models/muscle.dart';
 import '../models/recovery.dart';
@@ -38,26 +39,30 @@ String readyText(Recovery recovery) => switch (recovery.daysUntilReady) {
       final d => 'Ready in about $d days',
     };
 
-/// The exercises that worked [muscle], most sets first. [main] is false if it
-/// only helped.
-List<({String name, int sets, bool main})> exercisesWorking(
+/// The exercises that worked [muscle], most work first. Cardio has seconds
+/// instead of sets. [main] is false if it only helped.
+List<({String name, int sets, int seconds, bool main})> exercisesWorking(
     MuscleGroup muscle, Iterable<Exercise> exercises) {
-  final found = <(String, bool), ({String name, int sets, bool main})>{};
+  final found =
+      <(String, bool), ({String name, int sets, int seconds, bool main})>{};
   for (final e in exercises) {
-    final sets = e.sets.where((s) => s.hasReps).length;
+    final sets =
+        e.isTimed ? 0 : e.sets.where((s) => s.hasReps).length;
     final target = targetOf(e);
-    if (sets == 0 || target == null) continue;
+    if (!e.isDone || target == null) continue;
     final main = target.primary.contains(muscle);
     if (!main && !target.secondary.contains(muscle)) continue;
     final key = (e.name.trim().toLowerCase(), main);
     found[key] = (
       name: e.name.trim(),
       sets: sets + (found[key]?.sets ?? 0),
+      seconds: e.seconds + (found[key]?.seconds ?? 0),
       main: main,
     );
   }
-  double counted(({String name, int sets, bool main}) e) =>
-      e.main ? e.sets.toDouble() : e.sets * kHelpingShare;
+  double counted(({String name, int sets, int seconds, bool main}) e) =>
+      (e.sets + e.seconds / 60 / kCardioMinutesPerSet) *
+      (e.main ? 1 : kHelpingShare);
   return found.values.toList()
     ..sort((a, b) => counted(b).compareTo(counted(a)));
 }
@@ -83,7 +88,7 @@ class MuscleDetails {
 
   /// e.g. "in the last 7 days"
   final String periodPhrase;
-  final List<({String name, int sets, bool main})> exercises;
+  final List<({String name, int sets, int seconds, bool main})> exercises;
   final Recovery recovery;
 
   /// Null if it was never trained.
@@ -115,7 +120,7 @@ class _MuscleSheet extends StatelessWidget {
     final color = areaColor(m);
     final suggestions = [
       for (final p in kPresetExercises)
-        if (p.primary.contains(m)) p.name,
+        if (p.primary.contains(m) && !p.cardio) p.name,
     ];
     const gap = SizedBox(height: 22);
 
@@ -189,7 +194,10 @@ class _MuscleSheet extends StatelessWidget {
                               fontSize: 15, fontWeight: FontWeight.w600)),
                     ),
                     Text(
-                      '${e.sets} set${e.sets == 1 ? '' : 's'}'
+                      '${[
+                        if (e.sets > 0) '${e.sets} set${e.sets == 1 ? '' : 's'}',
+                        if (e.seconds > 0) formatMinutes(e.seconds),
+                      ].join(' + ')}'
                       '${e.main ? '' : ', helping'}',
                       style: const TextStyle(color: kMuted),
                     ),
@@ -355,6 +363,10 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
   final target = targetOf(exercise);
   final main = target?.primary ?? const <MuscleGroup>[];
   final helping = target?.secondary ?? const <MuscleGroup>[];
+  final minutes = kCardioMinutesPerSet.round();
+  final (mainCredit, helpingCredit) = exercise.isTimed
+      ? ('1 set per $minutes min', '½ set per $minutes min')
+      : ('1 set each', '½ set each');
   final mainColor = kHeat.at(1);
   final helpingColor = kHeat.at(0.5);
 
@@ -412,18 +424,22 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
                     : null,
           ),
           if (main.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 18),
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
               child: Text(
+                isCardio(exercise)
+                    ? 'No muscles are set for this cardio, so it does not '
+                        'show on your muscle map.'
+                    :
                 'The app does not know which muscles this works. You can '
                 'choose them when you add an exercise: find it in the Yours '
                 'tab and tap Edit.',
               ),
             ),
           if (main.isNotEmpty)
-            ...section('Main muscles, 1 set each', mainColor, main),
+            ...section('Main muscles, $mainCredit', mainColor, main),
           if (helping.isNotEmpty)
-            ...section('Helping muscles, ½ set each', helpingColor, helping),
+            ...section('Helping muscles, $helpingCredit', helpingColor, helping),
         ],
       ),
     ),

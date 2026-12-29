@@ -4,6 +4,14 @@ import '../models/workout.dart';
 
 /// Text typed into one set that hasn't been saved yet.
 class SetDraft {
+  SetDraft({this.cardioId, this.onFinished});
+
+  /// The id of the cardio exercise this times, or null for a normal set.
+  final String? cardioId;
+
+  /// Called when the timer has filled in [setSeconds].
+  final void Function(SetDraft draft)? onFinished;
+
   final weight = TextEditingController();
   final reps = TextEditingController();
   final rightWeight = TextEditingController();

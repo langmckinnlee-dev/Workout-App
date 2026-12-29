@@ -32,6 +32,8 @@ Color regionColor(BodyRegion region) => switch (region) {
 /// A lighter version of [color] that is easy to read as text.
 Color asText(Color color) => Color.lerp(color, Colors.white, 0.4)!;
 
+const kCardioColor = Color(0xFFD40D14);
+
 /// The calendar color for each type of workout. Any two are checked to be easy
 /// to tell apart, also for color-blind people, so re-check them all if you
 /// change one.
@@ -45,7 +47,7 @@ Color typeColor(WorkoutType type) => switch (type) {
       WorkoutType.arms => const Color(0xFFECCD48),
       WorkoutType.fullBody => const Color(0xFFF5F5F5),
       WorkoutType.abs => const Color(0xFF8948C0),
-      WorkoutType.cardio => const Color(0xFFD40D14),
+      WorkoutType.cardio => kCardioColor,
       WorkoutType.other => const Color(0xFF7F8B98),
     };
 

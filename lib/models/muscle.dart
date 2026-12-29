@@ -1,3 +1,4 @@
+import 'cardio.dart';
 import 'muscle_target.dart';
 import 'muscle_group.dart';
 import 'workout.dart';
@@ -13,6 +14,13 @@ const double kFullSetsWeek = 20;
 
 /// The same for a single day.
 const double kFullSetsDay = 8;
+
+/// This many minutes of cardio count as one set for the muscles it works. It
+/// builds much less muscle than lifting, so an hour is only a few sets.
+const double kCardioMinutesPerSet = 10;
+
+/// How many sets the cardio in [e] counts as.
+double cardioSets(Exercise e) => e.seconds / 60 / kCardioMinutesPerSet;
 
 /// A set counts as this much for the muscles that only help.
 const double kHelpingShare = 0.5;
@@ -98,10 +106,10 @@ class MuscleStats {
   });
 
   /// Sets where the muscle was a main target of the exercise.
-  final Map<MuscleGroup, int> primarySets;
+  final Map<MuscleGroup, double> primarySets;
 
   /// Sets where the muscle only helped out.
-  final Map<MuscleGroup, int> secondarySets;
+  final Map<MuscleGroup, double> secondarySets;
 
   /// Exercise names we couldn't match to any muscle.
   final List<String> unmapped;
@@ -116,8 +124,8 @@ class MuscleStats {
   /// Hard sets a week that give the brightest colour.
   final double full;
 
-  int primaryFor(MuscleGroup m) => primarySets[m] ?? 0;
-  int secondaryFor(MuscleGroup m) => secondarySets[m] ?? 0;
+  double primaryFor(MuscleGroup m) => primarySets[m] ?? 0;
+  double secondaryFor(MuscleGroup m) => secondarySets[m] ?? 0;
   bool isWorked(MuscleGroup m) => primaryFor(m) + secondaryFor(m) > 0;
 
   /// Sets a week, counting helping sets as half.
@@ -143,25 +151,26 @@ MuscleStats computeMuscleStats(
   final list = exercises.toList();
   final refs = _referenceMaxes(history ?? list);
 
-  final primary = <MuscleGroup, int>{};
-  final secondary = <MuscleGroup, int>{};
+  final primary = <MuscleGroup, double>{};
+  final secondary = <MuscleGroup, double>{};
   final scores = <MuscleGroup, double>{};
   final unmapped = <String>{};
 
   for (final e in list) {
     // Attempts without a finished rep are logged but aren't training volume.
     final sets = e.sets.where((s) => s.hasReps).toList();
-    if (sets.isEmpty) continue;
+    if (!e.isDone) continue;
     final target = targetOf(e);
     if (target == null) {
-      unmapped.add(e.name);
+      if (!isCardio(e)) unmapped.add(e.name);
       continue;
     }
 
     // Each set = how heavy it was compared to your best, times a rep-range
     // factor, plus a bonus for going to failure. Then the whole exercise is
     // scaled by its intensity rating.
-    var hardSets = 0.0;
+    final count = e.isTimed ? cardioSets(e) : sets.length.toDouble();
+    var hardSets = e.isTimed ? count : 0.0;
     for (final s in sets) {
       final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
       hardSets +=
@@ -170,11 +179,11 @@ MuscleStats computeMuscleStats(
     hardSets *= _exerciseMultiplier(e);
 
     for (final m in target.primary) {
-      primary[m] = (primary[m] ?? 0) + sets.length;
+      primary[m] = (primary[m] ?? 0) + count;
       scores[m] = (scores[m] ?? 0) + hardSets / weeks;
     }
     for (final m in target.secondary) {
-      secondary[m] = (secondary[m] ?? 0) + sets.length;
+      secondary[m] = (secondary[m] ?? 0) + count;
       scores[m] = (scores[m] ?? 0) + hardSets * kHelpingShare / weeks;
     }
   }
@@ -189,7 +198,9 @@ MuscleStats computeMuscleStats(
 }
 
 /// The muscles [e] works. Muscles chosen from a preset (or picked by the user)
-/// win; older exercises without any fall back to guessing from the name.
-MuscleTarget? targetOf(Exercise e) => e.primary.isNotEmpty
-    ? MuscleTarget(e.primary, e.secondary)
-    : muscleTargetFor(e.name);
+/// win; older exercises without any fall back to guessing from the name. Null if
+/// the name isn't recognised, or for cardio without any muscles.
+MuscleTarget? targetOf(Exercise e) {
+  if (e.primary.isNotEmpty) return MuscleTarget(e.primary, e.secondary);
+  return isCardio(e) ? null : muscleTargetFor(e.name);
+}

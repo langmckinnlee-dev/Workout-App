@@ -189,6 +189,21 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  /// Saves a stretch of cardio that [draft] timed. Looks the exercise up by id,
+  /// because its object may have been replaced since the timer started.
+  void saveTime(DateTime day, SetDraft draft) {
+    final exercise =
+        exercisesFor(day).where((e) => e.id == draft.cardioId).firstOrNull;
+    final seconds = draft.setSeconds ?? 0;
+    if (exercise == null) return;
+    drafts.of(day, exercise).remove(draft);
+    draft.dispose();
+    if (seconds > 0) {
+      exercise.sets.add(SetEntry.time(seconds, pause: draft.restSeconds));
+    }
+    saveDay(day);
+  }
+
   // ---- water -------------------------------------------------------------
 
   int waterFor(DateTime day) => _water[dayKey(day)] ?? 0;
@@ -251,9 +266,15 @@ class AppStore extends ChangeNotifier {
     String key,
     String name,
     List<String> primary,
-    List<String> secondary,
-  ) async {
-    final edit = {'name': name, 'primary': primary, 'secondary': secondary};
+    List<String> secondary, {
+    bool cardio = false,
+  }) async {
+    final edit = {
+      'name': name,
+      'primary': primary,
+      'secondary': secondary,
+      'cardio': cardio,
+    };
     exerciseEdits[key] = edit;
     notifyListeners();
     await _userDoc?.set({

@@ -1,4 +1,5 @@
 import 'package:flutter_application_1/models/exercise_library.dart';
+import 'package:flutter_application_1/models/muscle_group.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/models/workout_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,19 @@ void main() {
           _lift('Face Pull', sets: 3),
         ]),
         [WorkoutType.push]);
+  });
+
+  test('anything added as cardio counts as cardio', () {
+    final zumba = Exercise.fromMap(Exercise('Zumba', cardio: true).toMap())
+      ..sets.add(SetEntry.time(1800));
+    expect(workoutTypes([zumba]), [WorkoutType.cardio]);
+  });
+
+  test('choosing that it is not cardio wins over the name', () {
+    final e = Exercise('Bike Crunch',
+        cardio: false, primary: [MuscleGroup.abs])
+      ..sets.add(SetEntry(weight: 0, reps: 20));
+    expect(workoutTypes([e]), [WorkoutType.abs]);
   });
 
   test('works before any set is logged', () {

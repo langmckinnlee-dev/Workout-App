@@ -1,10 +1,12 @@
 import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/data/workout_timer.dart';
+import 'package:flutter_application_1/models/cardio.dart';
 import 'package:flutter_application_1/models/muscle.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'cardio_log.dart';
 import 'confirm_dialog.dart';
 import 'muscle_sheet.dart';
 import 'ui.dart';
@@ -20,6 +22,7 @@ class ExerciseCard extends StatefulWidget {
     this.best,
     this.customEquipment = const [],
     this.timer,
+    this.onTimed,
     this.onChanged,
   });
 
@@ -40,6 +43,9 @@ class ExerciseCard extends StatefulWidget {
 
   /// Times sets and rests. Null hides the timer (for past workouts).
   final WorkoutTimer? timer;
+
+  /// Saves a stretch of cardio once the timer has filled it in.
+  final void Function(SetDraft draft)? onTimed;
 
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
@@ -92,9 +98,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   Future<void> _deleteExercise() async {
     final saved = exercise.sets.length;
-    final unsaved = _drafts.where((d) => !d.isBlank).length;
+    final unsaved = _drafts
+        .where((d) => !d.isBlank || (exercise.isTimed && _isTiming(d)))
+        .length;
     void delete() {
-      if (_drafts.any(_isTiming)) widget.timer!.stop();
+      if (_drafts.any(_isTiming) ||
+          (widget.timer?.isPaused(exercise.id) ?? false)) {
+        widget.timer!.stop();
+      }
       widget.onDeleteExercise();
     }
 
@@ -103,8 +114,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
     String count(int n, String kind) => '$n $kind${n == 1 ? '' : 's'}';
     final what = [
-      if (saved > 0) count(saved, 'saved set'),
-      if (unsaved > 0) count(unsaved, 'unsaved set'),
+      if (saved > 0) count(saved, exercise.isTimed ? 'saved time' : 'saved set'),
+      if (unsaved > 0)
+        exercise.isTimed ? 'the running time' : count(unsaved, 'unsaved set'),
     ].join(' and ');
     final ok = await confirmDelete(
       context,
@@ -445,9 +457,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ),
       );
 
-  /// The color of the body area this exercise mainly works.
-  Color get _color =>
-      areaColor(targetOf(exercise)?.primary.firstOrNull, orElse: kBlue);
+  /// The color of the body area this exercise mainly works, or of cardio.
+  Color get _color => isCardio(exercise)
+      ? kCardioColor
+      : areaColor(targetOf(exercise)?.primary.firstOrNull, orElse: kBlue);
 
   /// The logged set that is the personal best, or -1 if it was another day.
   int get _bestIndex {
@@ -477,16 +490,27 @@ class _ExerciseCardState extends State<ExerciseCard> {
           children: [
             _header(),
             const SizedBox(height: 4),
-            for (final (i, s) in exercise.sets.indexed) ...[
-              if (s.restSeconds != null) _restLine(s.restSeconds!),
-              _setBox(i, isBest: i == bestIndex),
+            if (exercise.isTimed)
+              CardioLog(
+                exercise: exercise,
+                drafts: _drafts,
+                timer: widget.timer,
+                onTimed: widget.onTimed ?? (_) {},
+                onDelete: widget.onDeleteSet,
+                onChanged: widget.onChanged,
+              )
+            else ...[
+              for (final (i, s) in exercise.sets.indexed) ...[
+                if (s.restSeconds != null) _restLine(s.restSeconds!),
+                _setBox(i, isBest: i == bestIndex),
+              ],
+              for (var i = 0; i < _drafts.length; i++)
+                _draftBox(exercise.sets.length + i + 1, _drafts[i]),
+              const SizedBox(height: 12),
+              _actions(),
+              const SizedBox(height: 18),
+              _options(),
             ],
-            for (var i = 0; i < _drafts.length; i++)
-              _draftBox(exercise.sets.length + i + 1, _drafts[i]),
-            const SizedBox(height: 12),
-            _actions(),
-            const SizedBox(height: 18),
-            _options(),
             const SizedBox(height: 14),
             _intensity(),
           ],
@@ -506,7 +530,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
           child: InkWell(
             borderRadius: BorderRadius.circular(13),
             onTap: () => showExerciseMuscles(context, exercise),
-            child: IconBadge(Icons.accessibility_new, color: _color),
+            child: IconBadge(
+                isCardio(exercise)
+                    ? Icons.directions_run
+                    : Icons.accessibility_new,
+                color: _color),
           ),
         ),
         const SizedBox(width: 12),
@@ -518,7 +546,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w800)),
               Text(
-                '${formatNumber(exercise.volume)} lb total',
+                exercise.isTimed
+                    ? _drafts.any(_isTiming)
+                        ? 'In progress'
+                        : '${formatSeconds(exercise.seconds)} total'
+                    : '${formatNumber(exercise.volume)} lb total',
                 style: const TextStyle(
                     color: kGreen, fontWeight: FontWeight.w600),
               ),

@@ -1,0 +1,170 @@
+import 'package:flutter_application_1/data/app_store.dart';
+import 'package:flutter_application_1/data/set_drafts.dart';
+import 'package:flutter_application_1/data/workout_timer.dart';
+import 'package:flutter_application_1/models/exercise_library.dart';
+import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter_application_1/widgets/exercise_card.dart';
+import 'package:flutter_application_1/widgets/workout_timer_bar.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Cardio is logged by time, with pauses. Nobody is signed in, so nothing
+/// reaches Firebase.
+void main() {
+  final store = AppStore.instance;
+  final day = DateTime(2026, 5, 4);
+  late DateTime now;
+  late WorkoutTimer timer;
+  late Exercise run;
+
+  setUp(() {
+    now = DateTime(2026, 5, 4, 18);
+    timer = WorkoutTimer(now: () => now);
+    run = kPresetExercises.firstWhere((p) => p.name == 'Running').toExercise();
+    store.exercisesFor(day)
+      ..clear()
+      ..add(run);
+  });
+  tearDown(() => store.exercisesFor(day).clear());
+  void wait(int seconds) => now = now.add(Duration(seconds: seconds));
+
+  Future<void> open(WidgetTester tester, {bool timed = true}) async {
+    tester.view.physicalSize = const Size(520, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ListenableBuilder(
+          listenable: store,
+          builder: (context, _) => ListView(children: [
+            WorkoutTimerBar(timer: timer),
+            for (final e in store.exercisesFor(day))
+              ExerciseCard(
+                key: ValueKey(e.id),
+                exercise: e,
+                drafts: store.drafts.of(day, e),
+                timer: timed ? timer : null,
+                onTimed: (draft) => store.saveTime(day, draft),
+                onDeleteSet: (i) {
+                  e.sets.removeAt(i);
+                  store.saveDay(day);
+                },
+                onDeleteExercise: () {},
+                onChanged: () => store.saveDay(day),
+              ),
+          ]),
+        ),
+      ),
+    ));
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Finder button(String label) => find.widgetWithText(FilledButton, label);
+  List<(int?, int?)> times() =>
+      [for (final s in run.sets) (s.restSeconds, s.setSeconds)];
+
+  testWidgets('a run with a pause is saved as it goes', (tester) async {
+    await open(tester);
+    expect(find.text('Add set'), findsNothing);
+
+    await tap(tester, button('Start'));
+    wait(600);
+    await tap(tester, button('Pause'));
+    expect(times(), [(null, 600)]); // already saved
+
+    wait(90);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('1:30'), findsOneWidget); // the pause is counting
+    await tap(tester, button('Resume'));
+    wait(300);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('15:00'), findsOneWidget); // both parts together
+    await tap(tester, button('Finish'));
+
+    expect(times(), [(null, 600), (90, 300)]);
+    expect(run.seconds, 900);
+    expect(find.text('Paused 1:30'), findsOneWidget);
+    expect(find.text('15:00 total'), findsOneWidget);
+    expect(timer.isResting || timer.isTimingSet, isFalse);
+  });
+
+  testWidgets('finishing while paused does not add the pause', (tester) async {
+    await open(tester);
+    await tap(tester, button('Start'));
+    wait(120);
+    await tap(tester, button('Pause'));
+    wait(60);
+    await tap(tester, button('Finish'));
+    wait(60);
+    await tap(tester, button('Start again'));
+    wait(30);
+    await tap(tester, button('Finish'));
+    expect(times(), [(null, 120), (null, 30)]);
+  });
+
+  testWidgets('it can be paused and finished from the bar at the top',
+      (tester) async {
+    await open(tester);
+    await tap(tester, button('Start'));
+    wait(60);
+    await tap(tester, find.widgetWithText(TextButton, 'Pause'));
+    expect(times(), [(null, 60)]);
+    await tap(tester, button('Resume'));
+    wait(45);
+    await tap(tester, find.byTooltip('Finish cardio'));
+    expect(run.seconds, 105);
+  });
+
+  testWidgets('time can be typed in, also for past workouts', (tester) async {
+    await open(tester, timed: false);
+    expect(button('Start'), findsNothing);
+    await tap(tester, button('Add time'));
+    await tester.enterText(find.byType(TextField), '32.5');
+    await tester.pump();
+    await tap(tester, button('Add'));
+    expect(run.seconds, 1950);
+    expect(find.text('32:30 total'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Delete time'));
+    await tap(tester, find.text('Delete'));
+    expect(run.sets, isEmpty);
+  });
+
+  test('starting a set saves the cardio that was running', () {
+    final cardio = SetDraft(
+        cardioId: run.id, onFinished: (d) => store.saveTime(day, d));
+    timer.startSet(cardio);
+    wait(200);
+    final set = SetDraft();
+    timer.startSet(set);
+    expect(times(), [(null, 200)]);
+    expect(set.restSeconds, isNull);
+  });
+
+  test('resting after a set is not a pause in the cardio', () {
+    timer.startRest();
+    wait(60);
+    final cardio = SetDraft(cardioId: run.id);
+    timer.startSet(cardio);
+    expect(cardio.restSeconds, isNull);
+  });
+
+  test('time and muscles are kept when saved', () {
+    run.sets.addAll([SetEntry.time(600), SetEntry.time(300, pause: 45)]);
+    final loaded = Exercise.fromMap(run.toMap());
+    expect(loaded.isTimed, isTrue);
+    expect(loaded.seconds, 900);
+    expect(loaded.sets.last.restSeconds, 45);
+    expect(loaded.primary, run.primary);
+    expect(loaded.volume, 0);
+  });
+
+  test('shows hours for long times', () {
+    expect(formatSeconds(3599), '59:59');
+    expect(formatSeconds(3700), '1:01:40');
+  });
+}

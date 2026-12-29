@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../models/cardio.dart';
 import '../models/exercise_library.dart';
 import '../models/muscle.dart';
 import '../models/saved_muscles.dart';
@@ -26,6 +27,7 @@ Future<Exercise?> showAddExerciseSheet(BuildContext context) {
 const _yours = 'Your exercises';
 const _yoursTab = 'Yours';
 const _allTab = 'All';
+const _cardioTab = 'Cardio';
 
 class _AddExerciseSheet extends StatefulWidget {
   const _AddExerciseSheet();
@@ -39,6 +41,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   final _nameController = TextEditingController();
   final Set<MuscleGroup> _main = {}; // primary muscles for a custom exercise
   final Set<MuscleGroup> _helping = {}; // secondary muscles
+  bool _isCardio = false; // logged by time, and muscles are optional
 
   /// Maps each "Your exercises" entry to its original (lowercased) name, so
   /// edits and removals are stored against the name used in past workouts.
@@ -55,6 +58,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   bool _custom = false;
   bool _autofilled = false; // true right after a suggestion was tapped
   String? _editingKey; // set while editing one of "Your exercises"
+  bool _addAfterEdit = false; // it was tapped, but had no muscles yet
 
   @override
   void initState() {
@@ -93,11 +97,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         _yours,
         target?.primary ?? const [],
         target?.secondary ?? const [],
+        edit?['cardio'] as bool? ??
+            isCardio(edit == null ? e : Exercise(shownName)),
       );
       final existing = mine[key];
-      // Prefer a copy that has muscles.
-      if (existing == null ||
-          (existing.primary.isEmpty && candidate.primary.isNotEmpty)) {
+      // Prefer a copy that has muscles or is cardio.
+      if (existing == null || (!_isComplete(existing) && _isComplete(candidate))) {
         mine[key] = candidate;
         _keyOf[candidate] = key;
       }
@@ -108,10 +113,13 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return [...sorted, ...kPresetExercises];
   }
 
-  /// The body areas [p] is listed under. Presets have one. Your own exercises are
-  /// in every area they mainly work.
+  /// Every exercise needs a main muscle, unless it's cardio.
+  static bool _isComplete(PresetExercise p) => p.primary.isNotEmpty || p.cardio;
+
+  /// The groups [p] is listed under. Presets have one. Your own exercises are in
+  /// every area they mainly work.
   Set<String> _groupsOf(PresetExercise p) => p.category == _yours
-      ? {for (final m in p.primary) m.region.label}
+      ? {for (final m in p.primary) m.region.label, if (p.cardio) _cardioTab}
       : {p.category};
 
   /// Exercises whose name matches [query]: names that START with it first, then
@@ -150,6 +158,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   void _startCustom(String name) {
     setState(() {
       _custom = true;
+      _addAfterEdit = false;
       _editingKey = null;
       _autofilled = false;
       _nameController.text = titleCase(name);
@@ -157,9 +166,10 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   }
 
   /// Opens the custom form pre-filled with one of "Your exercises".
-  void _startEdit(PresetExercise p) {
+  void _startEdit(PresetExercise p, {bool thenAdd = false}) {
     setState(() {
       _custom = true;
+      _addAfterEdit = thenAdd;
       _editingKey = _keyOf[p];
       _autofilled = true;
       _nameController.text = p.name;
@@ -169,6 +179,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       _helping
         ..clear()
         ..addAll(p.secondary);
+      _isCardio = p.cardio;
     });
   }
 
@@ -179,6 +190,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         _nameController.clear();
         _main.clear();
         _helping.clear();
+        _isCardio = false;
       }
       _custom = false;
       _editingKey = null;
@@ -193,8 +205,10 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       titleCase(_nameController.text.trim()),
       _main.map((m) => m.name).toList(),
       _helping.map((m) => m.name).toList(),
+      cardio: _isCardio,
     );
     if (!mounted) return;
+    if (_addAfterEdit) return Navigator.pop(context, _fromForm());
     setState(() {
       _known = _buildKnown();
       _custom = false;
@@ -202,8 +216,17 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       _nameController.clear();
       _main.clear();
       _helping.clear();
+      _isCardio = false;
     });
   }
+
+  /// The exercise typed into the custom form.
+  Exercise _fromForm() => Exercise(
+        titleCase(_nameController.text.trim()),
+        primary: _main.toList(),
+        secondary: _helping.toList(),
+        cardio: _isCardio,
+      );
 
   Future<void> _delete(PresetExercise p) async {
     final key = _keyOf[p];
@@ -233,6 +256,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       _helping
         ..clear()
         ..addAll(p.secondary);
+      _isCardio = p.cardio;
       _autofilled = true;
     });
     FocusScope.of(context).unfocus(); // hide the keyboard so the chips show
@@ -256,10 +280,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   /// The main muscles in white, with helper muscles after a "+" in grey.
   Widget _muscleSummary(PresetExercise p) {
     if (p.primary.isEmpty) {
-      return const Text('No muscles set',
-          style: TextStyle(color: kMuted));
+      return Text(p.cardio ? 'Cardio' : 'Tap to choose its muscles',
+          style: const TextStyle(color: kMuted));
     }
     return Text.rich(TextSpan(children: [
+      if (p.cardio)
+        const TextSpan(text: 'Cardio · ', style: TextStyle(color: kMuted)),
       TextSpan(
         text: p.primary.map((m) => m.label).join(' · '),
         style: const TextStyle(color: Color(0xFFDDE3EA)),
@@ -386,6 +412,9 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
 
   /// The color of a body area's exercises, or null for any other group.
   static Color? _groupColor(String name, {bool asLabel = false}) {
+    if (name == _cardioTab) {
+      return asLabel ? asText(kCardioColor) : kCardioColor;
+    }
     for (final region in BodyRegion.values) {
       if (region.label != name) continue;
       final color = regionColor(region);
@@ -394,11 +423,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return null;
   }
 
-  /// Two rows of tabs, so every group is one tap away without scrolling.
+  /// Three rows of tabs, so every group is one tap away without scrolling.
   Widget _tabs() {
     final names = [
       _yoursTab,
       for (final region in BodyRegion.values) region.label,
+      _cardioTab,
       _allTab,
     ];
     Widget tab(String name) {
@@ -434,8 +464,8 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       padding: const EdgeInsets.fromLTRB(13, 8, 13, 4),
       child: Column(
         children: [
-          Row(children: [for (final name in names.take(4)) tab(name)]),
-          Row(children: [for (final name in names.skip(4)) tab(name)]),
+          for (var i = 0; i < names.length; i += 3)
+            Row(children: [for (final name in names.skip(i).take(3)) tab(name)]),
         ],
       ),
     );
@@ -449,12 +479,16 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     // Matches the tab it's in, or its own group in the mixed lists.
     final color = (_query.trim().isEmpty ? _groupColor(_tab) : null) ??
         _groupColor(p.category) ??
-        areaColor(p.primary.firstOrNull);
+        (p.cardio ? kCardioColor : areaColor(p.primary.firstOrNull));
     return ListTile(
-      leading: IconBadge(Icons.fitness_center, color: color),
+      leading: IconBadge(
+          p.cardio ? Icons.directions_run : Icons.fitness_center,
+          color: color),
       title: Text(p.name, style: _tileTitle),
       subtitle: _muscleSummary(p),
-      onTap: () => Navigator.pop(context, p.toExercise()),
+      onTap: () => _isComplete(p)
+          ? Navigator.pop(context, p.toExercise())
+          : _startEdit(p, thenAdd: true),
       trailing: !isMine
           ? null
           : PopupMenuButton<String>(
@@ -546,7 +580,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
 
   Widget _buildCustom(BuildContext context) {
     final editing = _editingKey != null;
-    final canAdd = _nameController.text.trim().isNotEmpty;
+    // What still has to be filled in, or null if it can be added.
+    final missing = _nameController.text.trim().isEmpty
+        ? 'Give the exercise a name.'
+        : _main.isEmpty && !_isCardio
+            ? 'Choose at least one primary muscle, or Cardio.'
+            : null;
     final suggestions = (_autofilled || editing)
         ? const <PresetExercise>[]
         : _suggestions(_nameController.text);
@@ -612,7 +651,29 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           ),
         ],
         const SizedBox(height: 16),
-        Text('Muscles worked', style: Theme.of(context).textTheme.titleMedium),
+        Text('Type', style: Theme.of(context).textTheme.titleMedium),
+        const Text(
+          'Choose Cardio to log time and pauses instead of sets.',
+          style: TextStyle(color: kMuted),
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionChip(
+            avatar: Icon(Icons.directions_run,
+                size: 18, color: _isCardio ? Colors.white : asText(kCardioColor)),
+            label: const Text(_cardioTab),
+            backgroundColor: _isCardio ? kCardioColor : null,
+            labelStyle: TextStyle(
+              color: Colors.white,
+              fontWeight: _isCardio ? FontWeight.w600 : null,
+            ),
+            onPressed: () => setState(() => _isCardio = !_isCardio),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(_isCardio ? 'Muscles worked (optional)' : 'Muscles worked',
+            style: Theme.of(context).textTheme.titleMedium),
         const Text(
           'Tap a muscle once for primary, twice for secondary.',
           style: TextStyle(color: kMuted),
@@ -633,29 +694,32 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         const SizedBox(height: 16),
         _muscleKey(),
         const SizedBox(height: 24),
+        if (missing != null) ...[
+          Text(missing,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: kOrange)),
+          const SizedBox(height: 10),
+        ],
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: kBlue,
             foregroundColor: Colors.black,
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
-          onPressed: canAdd
+          onPressed: missing == null
               ? () async {
                   if (editing) return _saveEdit();
                   // Re-adding a removed exercise brings it back to the list.
                   await _store.unhideExercise(_nameController.text);
                   if (!mounted) return;
-                  Navigator.pop(
-                    context,
-                    Exercise(
-                      titleCase(_nameController.text.trim()),
-                      primary: _main.toList(),
-                      secondary: _helping.toList(),
-                    ),
-                  );
+                  Navigator.pop(context, _fromForm());
                 }
               : null,
-          child: Text(editing ? 'Save changes' : 'Add exercise'),
+          child: Text(!editing
+              ? 'Add exercise'
+              : _addAfterEdit
+                  ? 'Save and add'
+                  : 'Save changes'),
         ),
       ],
     );

@@ -10,6 +10,7 @@ class PresetExercise {
     this.category,
     this.primary, [
     this.secondary = const [],
+    this.cardio = false,
   ]);
 
   final String name;
@@ -17,11 +18,15 @@ class PresetExercise {
   final List<MuscleGroup> primary;
   final List<MuscleGroup> secondary;
 
+  /// Logged by time instead of sets.
+  final bool cardio;
+
   Exercise toExercise() => Exercise(
         name,
         primary: primary,
         secondary: secondary,
         bodyweight: _bodyweightNames.contains(name),
+        cardio: cardio,
       );
 }
 
@@ -103,4 +108,15 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('Russian Twist', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
   PresetExercise('Cable Wood Chop', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
   PresetExercise('Ab Wheel Rollout', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
+
+  // ---- Cardio (the last value makes it cardio) ----
+  PresetExercise('Treadmill', 'Cardio', [MuscleGroup.quads, MuscleGroup.calves], [MuscleGroup.glutes, MuscleGroup.hamstrings], true),
+  PresetExercise('Running', 'Cardio', [MuscleGroup.quads, MuscleGroup.calves], [MuscleGroup.glutes, MuscleGroup.hamstrings], true),
+  PresetExercise('Walking', 'Cardio', [MuscleGroup.calves], [MuscleGroup.quads, MuscleGroup.glutes], true),
+  PresetExercise('Stationary Bike', 'Cardio', [MuscleGroup.quads], [MuscleGroup.glutes, MuscleGroup.hamstrings, MuscleGroup.calves], true),
+  PresetExercise('Elliptical', 'Cardio', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.hamstrings, MuscleGroup.calves], true),
+  PresetExercise('Stair Climber', 'Cardio', [MuscleGroup.glutes, MuscleGroup.quads], [MuscleGroup.hamstrings, MuscleGroup.calves], true),
+  PresetExercise('Rowing Machine', 'Cardio', [MuscleGroup.upperBack, MuscleGroup.quads], [MuscleGroup.lats, MuscleGroup.glutes, MuscleGroup.hamstrings, MuscleGroup.biceps], true),
+  PresetExercise('Swimming', 'Cardio', [MuscleGroup.lats], [MuscleGroup.upperBack, MuscleGroup.frontDelts, MuscleGroup.triceps], true),
+  PresetExercise('Jump Rope', 'Cardio', [MuscleGroup.calves], [MuscleGroup.quads, MuscleGroup.forearms], true),
 ];
