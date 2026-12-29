@@ -77,13 +77,15 @@ final List<_Rule> _rules = [
   _Rule(['bench', 'chest', 'press'], [MuscleGroup.lowerChest], [MuscleGroup.upperChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
 ];
 
-final Map<String, PresetExercise> _presets = {
-  for (final p in kPresetExercises) p.name.toLowerCase(): p,
-};
-
 /// The muscles of the ready-made exercise with this name, if there is one.
+///
+/// Searches the list each time, because a map of it kept in memory would still
+/// hold the old exercises after a hot reload.
 MuscleTarget? presetTargetFor(String exerciseName) {
-  final preset = _presets[exerciseName.trim().toLowerCase()];
+  final name = exerciseName.trim().toLowerCase();
+  final preset = kPresetExercises
+      .where((p) => p.name.toLowerCase() == name)
+      .firstOrNull;
   return preset == null || preset.cardio
       ? null
       : MuscleTarget(preset.primary, preset.secondary);
