@@ -4,6 +4,7 @@ import 'package:flutter_application_1/models/cardio.dart';
 import 'package:flutter_application_1/models/cardio_effort.dart';
 import 'package:flutter_application_1/models/history.dart';
 import 'package:flutter_application_1/models/muscle.dart';
+import 'package:flutter_application_1/models/plates.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +13,7 @@ import 'cardio_log.dart';
 import 'celebration.dart';
 import 'confirm_dialog.dart';
 import 'muscle_sheet.dart';
+import 'plates_sheet.dart';
 import 'set_fields.dart';
 import 'ui.dart';
 
@@ -814,6 +816,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 (v) => exercise.bodyweight = v),
             toggle('Left / right', exercise.unilateral,
                 (v) => exercise.unilateral = v),
+            if (usesPlates(exercise))
+              ActionChip(
+                avatar: const Icon(Icons.calculate, size: 18, color: kBlue),
+                label: const Text('Plates & warm-up'),
+                labelStyle: const TextStyle(
+                    color: kBlue, fontWeight: FontWeight.w600),
+                onPressed: () => showPlatesSheet(context, weight: _nextWeight),
+              ),
           ],
         ),
         if (exercise.bodyweight)
@@ -830,6 +840,13 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ],
     );
   }
+
+  /// The weight they are most likely about to lift.
+  double get _nextWeight =>
+      double.tryParse(_drafts.firstOrNull?.weight.text.trim() ?? '') ??
+      exercise.sets.lastOrNull?.weight ??
+      heaviest(widget.last?.sets ?? const [])?.weight ??
+      135;
 
   void _setEquipment(Equipment? equipment, [String? custom]) {
     setState(() {
