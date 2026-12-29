@@ -99,6 +99,34 @@ void main() {
     expect(store.exercisesFor(today).single.name, 'Bench Press');
   });
 
+  testWidgets('an earlier workout can be done again', (tester) async {
+    final before = DateTime(today.year, today.month, today.day - 3);
+    addTearDown(() => store.exercisesFor(before).clear());
+    store.exercisesFor(before).addAll([
+      for (final name in ['Bench Press', 'Barbell Row'])
+        kPresetExercises.firstWhere((p) => p.name == name).toExercise()
+          ..equipment = Equipment.barbell
+          ..sets.add(SetEntry(weight: 135, reps: 10)),
+    ]);
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.text('Bench Press, Barbell Row'));
+    await tester.pumpAndSettle();
+    final now = store.exercisesFor(today);
+    expect([for (final e in now) e.name], ['Bench Press', 'Barbell Row']);
+    expect(now.first.sets, isEmpty);
+    expect(now.first.equipment, Equipment.barbell);
+    expect(now.first.id, isNot(store.exercisesFor(before).first.id));
+
+    // From the old day it only adds what's missing.
+    now.removeLast();
+    await open(tester, WorkoutPage(date: before));
+    await tester.tap(find.byTooltip('Do this workout today'));
+    await tester.pumpAndSettle();
+    expect(find.text("Today's workout"), findsOneWidget);
+    expect([for (final e in now) e.name], ['Bench Press', 'Barbell Row']);
+    expect(store.exercisesFor(before).first.sets, hasLength(1));
+  });
+
   testWidgets('the plus button waits until the workouts have loaded',
       (tester) async {
     await open(tester, const HomeShell());
@@ -218,7 +246,7 @@ void main() {
     tester.view.physicalSize = const Size(520, 2400);
     await tester.tap(find.text('Exercise'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Zzz'));
+    await tester.tap(find.text('Zzz').last);
     await tester.pumpAndSettle();
     expect(store.exercisesFor(today), isEmpty);
 

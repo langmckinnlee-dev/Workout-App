@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../legal/legal_text.dart';
 import '../models/history.dart' as history;
+import '../models/routine.dart';
 import 'set_drafts.dart';
 import 'workout_timer.dart';
 
@@ -293,6 +294,13 @@ class AppStore extends ChangeNotifier {
         'water': water,
       });
     }
+  }
+
+  /// Adds [exercises] to [day] without their sets, except any it already has.
+  void addAgain(DateTime day, Iterable<Exercise> exercises) {
+    final into = exercisesFor(day);
+    into.addAll(missingFrom(into, exercises));
+    saveDay(day);
   }
 
   /// Saves a stretch of cardio, timed or typed in. Looks the exercise up by id,

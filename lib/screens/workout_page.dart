@@ -1,7 +1,9 @@
 import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/models/cardio_effort.dart';
 import 'package:flutter_application_1/widgets/exercise_card.dart';
+import 'package:flutter_application_1/models/routine.dart';
 import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter_application_1/models/workout_summary.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
@@ -81,6 +83,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
         widget.date, exercise.id, bout.last, entry.meters, entry.unit);
   }
 
+  /// Adds these exercises to today's workout and opens it.
+  void _repeatToday() {
+    final today = DateTime.now();
+    _store.addAgain(today, _exercises);
+    Navigator.pushReplacement(
+        context, MaterialPageRoute(builder: (_) => WorkoutPage(date: today)));
+  }
+
   @override
   Widget build(BuildContext context) {
     // Rebuilds automatically whenever the store changes.
@@ -95,7 +105,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
         return Scaffold(
           appBar: PageAppBar(
-              _isToday ? "Today's workout" : shortDate(widget.date)),
+              _isToday ? "Today's workout" : shortDate(widget.date),
+              actions: [
+                if (!_isToday && exercises.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.replay),
+                    tooltip: 'Do this workout today',
+                    onPressed: _repeatToday,
+                  ),
+              ]),
           body: PageBody(
               child: Column(
             children: [
@@ -131,7 +149,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     timer: _store.timer, onFinishCardio: _finishCardio),
               Expanded(
                 child: exercises.isEmpty
-                    ? const _EmptyWorkout()
+                    ? _EmptyWorkout(date: widget.date)
                     : ListView.builder(
                         padding: const EdgeInsets.only(bottom: 88),
                         itemCount: exercises.length,
@@ -181,15 +199,23 @@ class _WorkoutPageState extends State<WorkoutPage> {
   }
 }
 
+/// Offers to repeat an earlier workout, so nobody has to add the same exercises
+/// one by one.
 class _EmptyWorkout extends StatelessWidget {
-  const _EmptyWorkout();
+  const _EmptyWorkout({required this.date});
+
+  final DateTime date;
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(32, 0, 32, 88),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) {
+    final store = AppStore.instance;
+    final days = workoutsToRepeat(store.workouts, date);
+    return Center(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+        children: [
+          Column(
             children: [
               const IconBadge(Icons.fitness_center, size: 96),
               const SizedBox(height: 22),
@@ -200,6 +226,63 @@ class _EmptyWorkout extends StatelessWidget {
                 'Add your first exercise to start logging sets.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: kMuted, fontSize: 16),
+              ),
+            ],
+          ),
+          if (days.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Text('Or do one again',
+                style: Theme.of(context).textTheme.titleLarge),
+          ],
+          for (final day in days)
+            _StartFrom(
+              title: typeLabel(workoutTypes(store.exercisesFor(day))),
+              detail: shortDate(day),
+              exercises: store.exercisesFor(day),
+              onTap: () => store.addAgain(date, store.exercisesFor(day)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A list of exercises to start a workout with.
+class _StartFrom extends StatelessWidget {
+  const _StartFrom({
+    required this.title,
+    required this.detail,
+    required this.exercises,
+    required this.onTap,
+  });
+
+  final String title;
+  final String detail;
+  final List<Exercise> exercises;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Panel(
+          padding: const EdgeInsets.all(14),
+          onTap: onTap,
+          child: Row(
+            children: [
+              const IconBadge(Icons.replay),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w800)),
+                    Text(exercises.map((e) => e.name).join(', '),
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(detail, style: const TextStyle(color: kMuted)),
+                  ],
+                ),
               ),
             ],
           ),
