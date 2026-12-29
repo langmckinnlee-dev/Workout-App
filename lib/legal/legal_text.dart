@@ -7,9 +7,10 @@
 // another service, change the policy and raise [kLegalVersion].
 
 /// Who runs LiftLog and how to reach them. Everyone can see these.
-/// FILL THESE IN before publishing: a privacy policy needs both.
+/// While the name is blank, only the email is shown. Some countries' laws want
+/// a name too.
 const kOperatorName = '';
-const kContactEmail = '';
+const kContactEmail = 'liftloginform@gmail.com';
 
 const kLegalUpdated = 'December 29, 2026';
 
@@ -18,8 +19,8 @@ const kLegalVersion = 1;
 
 const kMinimumAge = 13;
 
-const kContact = kOperatorName == '' || kContactEmail == ''
-    ? 'Contact details have not been added yet.'
+const kContact = kOperatorName == ''
+    ? 'For questions about LiftLog or your information, email $kContactEmail'
     : 'LiftLog is run by $kOperatorName. Contact: $kContactEmail';
 
 /// The two things people agree to. Kept apart, because agreeing to store
@@ -51,7 +52,7 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
           'you can copy your log, or delete everything.',
     ]
   ),
-  ('Who runs LiftLog', [kContact]),
+  ('Contact', [kContact]),
   (
     'What is stored',
     [

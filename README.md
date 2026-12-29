@@ -45,9 +45,9 @@ firebase deploy --only hosting
 
 ## Privacy policy and terms
 
-The text is in `lib/legal/legal_text.dart`. Before publishing, fill in
-`kOperatorName` and `kContactEmail` there. After any change, update the web
-pages (`/privacy.html` and `/terms.html`) with:
+The text is in `lib/legal/legal_text.dart`, with the contact email in
+`kContactEmail`. `kOperatorName` is optional and blank for now. After any
+change, update the web pages (`/privacy.html` and `/terms.html`) with:
 
 ```
 dart run tool/legal_pages.dart
