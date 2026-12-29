@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/muscle_group.dart';
@@ -172,7 +173,11 @@ class _BodyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BodyPainter old) => true;
+  bool shouldRepaint(_BodyPainter old) =>
+      shapes != old.shapes ||
+      selected != old.selected ||
+      !mapEquals(colors, old.colors) ||
+      !setEquals(glowing, old.glowing);
 }
 
 /// A color scale with a label at each of [ticks] (0 to 1).

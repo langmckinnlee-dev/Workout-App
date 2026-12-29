@@ -10,6 +10,8 @@ import '../models/workout.dart';
 import '../theme.dart';
 import '../widgets/badges_panel.dart';
 import '../widgets/goal_wheel.dart';
+import '../widgets/live_builder.dart';
+import '../widgets/loading_view.dart';
 import '../widgets/muscle_panel.dart';
 import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
@@ -63,13 +65,11 @@ class _StatsPageState extends State<StatsPage> {
           onPressed: widget.onOpenSettings,
         ),
       ]),
-      // ListenableBuilder rebuilds whenever the store calls notifyListeners().
-      body: ListenableBuilder(
+      // Rebuilds whenever a store calls notifyListeners().
+      body: LiveBuilder(
         listenable: Listenable.merge([store, FriendsStore.instance]),
-        builder: (context, _) {
-          if (!store.loaded) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        builder: (context) {
+          if (!store.loaded) return const LoadingView();
           final today = DateTime.now();
           const gap = SizedBox(height: 14);
           return PageBody(

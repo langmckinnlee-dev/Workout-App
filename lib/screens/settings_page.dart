@@ -8,6 +8,7 @@ import '../legal/legal_text.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/delete_account.dart';
+import '../widgets/live_builder.dart';
 import '../widgets/ui.dart';
 import '../widgets/weight_sheet.dart';
 import 'legal_page.dart';
@@ -86,9 +87,9 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: PageAppBar('Settings',
           leading: onBack == null ? null : BackButton(onPressed: onBack)),
-      body: ListenableBuilder(
+      body: LiveBuilder(
         listenable: store,
-        builder: (context, _) => PageBody(
+        builder: (context) => PageBody(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [

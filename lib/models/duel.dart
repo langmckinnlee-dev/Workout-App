@@ -118,7 +118,7 @@ enum WeeklyGoal {
       arms => setsFor(BodyRegion.arms),
       shoulders => setsFor(BodyRegion.shoulders),
       variety =>
-        {for (final e in all) e.name.trim().toLowerCase()}.length.toDouble(),
+        {for (final e in all) e.key}.length.toDouble(),
       bigDay => days.map(finishedSets).fold(0, math.max).toDouble(),
       muscles => {for (final e in all) ...?targetOf(e)?.primary}
           .length

@@ -4,6 +4,8 @@ import '../data/app_store.dart';
 import '../models/workout.dart';
 import '../models/workout_summary.dart';
 import '../theme.dart';
+import '../widgets/live_builder.dart';
+import '../widgets/loading_view.dart';
 import '../widgets/ui.dart';
 import 'workout_page.dart';
 
@@ -52,9 +54,11 @@ class _CalendarPageState extends State<CalendarPage> {
     final store = AppStore.instance;
     return Scaffold(
       appBar: const PageAppBar('Calendar'),
-      body: ListenableBuilder(
+      body: LiveBuilder(
         listenable: store,
-        builder: (context, _) {
+        builder: (context) {
+          // Changing a day before it has loaded would save over it.
+          if (!store.loaded) return const LoadingView();
           final days = store.workoutDays(month: _month);
           final volume =
               days.fold<double>(0, (sum, d) => sum + store.volumeFor(d));

@@ -135,6 +135,9 @@ class Exercise {
 
   final String name;
 
+  /// The same for the same exercise, however it was typed.
+  late final String key = name.trim().toLowerCase();
+
   /// Muscles this exercise mainly works.
   /// Empty means none were chosen, so the app guesses from the name instead.
   final List<MuscleGroup> primary;

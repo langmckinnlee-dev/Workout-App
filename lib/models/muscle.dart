@@ -55,23 +55,26 @@ const double kFailureBonus = 1.15;
 /// ones that only list the added weight.
 typedef _LiftKey = (String name, String? equipment, bool withBodyWeight);
 
-_LiftKey _key(Exercise e, SetEntry s) =>
-    (e.name.trim().toLowerCase(), e.equipmentKey, s.bodyWeight != null);
+_LiftKey _key(Exercise e, String? equipment, SetEntry s) =>
+    (e.key, equipment, s.bodyWeight != null);
 
 /// Estimated one-rep max for a set (Epley formula). 0 if no weight was used.
 double _e1rm(SetEntry s) => (s.totalLoad <= 0 || s.reps <= 0)
     ? 0
     : s.totalLoad * (1 + s.reps / 30);
 
+typedef ReferenceMaxes = Map<_LiftKey, double>;
+
 /// Your best estimated max for each exercise and equipment across [history].
 /// Absurd outliers (like a typo of 1000 lb) are ignored so they can't make
 /// every normal set look light.
-Map<_LiftKey, double> _referenceMaxes(Iterable<Exercise> history) {
+ReferenceMaxes referenceMaxes(Iterable<Exercise> history) {
   final byLift = <_LiftKey, List<double>>{};
   for (final e in history) {
+    final equipment = e.equipmentKey;
     for (final s in e.sets) {
       final v = _e1rm(s);
-      if (v > 0) (byLift[_key(e, s)] ??= []).add(v);
+      if (v > 0) (byLift[_key(e, equipment, s)] ??= []).add(v);
     }
   }
   final refs = <_LiftKey, double>{};
@@ -157,15 +160,17 @@ class MuscleStats {
 
 /// [exercises] are the ones to count (e.g. the last 7 days), averaged over
 /// [weeks]. [history] is everything you've ever logged, used to judge how heavy
-/// each set was compared to your own best. If omitted, [exercises] is used.
+/// each set was compared to your own best. If omitted, [exercises] is used. To
+/// compare several times, pass its [maxes] instead, so they're worked out once.
 MuscleStats computeMuscleStats(
   Iterable<Exercise> exercises, {
   Iterable<Exercise>? history,
+  ReferenceMaxes? maxes,
   double weeks = 1,
   double full = kFullSetsWeek,
 }) {
   final list = exercises.toList();
-  final refs = _referenceMaxes(history ?? list);
+  final refs = maxes ?? referenceMaxes(history ?? list);
 
   final primary = <MuscleGroup, double>{};
   final secondary = <MuscleGroup, double>{};
@@ -187,10 +192,11 @@ MuscleStats computeMuscleStats(
     // scaled by its intensity rating.
     final count = e.isTimed ? cardioSets(e) : sets.length.toDouble();
     var hardSets = 0.0;
+    final equipment = e.equipmentKey;
     for (final s in sets) {
       final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
       hardSets +=
-          _loadEffort(s, refs[_key(e, s)]) * _repFactor(s.reps) * bonus;
+          _loadEffort(s, refs[_key(e, equipment, s)]) * _repFactor(s.reps) * bonus;
     }
     hardSets = e.isTimed
         ? _hardCardioSets(e)

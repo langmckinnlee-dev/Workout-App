@@ -44,9 +44,12 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
   @override
   void initState() {
     super.initState();
+    var wasRunning = false;
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
       _alert();
-      setState(() {});
+      final running = widget.timer.isTimingSet || widget.timer.isResting;
+      if (running || wasRunning) setState(() {});
+      wasRunning = running;
     });
   }
 

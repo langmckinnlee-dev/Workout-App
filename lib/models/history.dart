@@ -1,12 +1,10 @@
 import 'cardio_effort.dart';
 import 'workout.dart';
 
-String _name(Exercise e) => e.name.trim().toLowerCase();
-
 /// True if the numbers for [a] and [b] can be compared: the same exercise, done
 /// with the same equipment.
 bool _comparable(Exercise a, Exercise b) =>
-    _name(a) == _name(b) &&
+    a.key == b.key &&
     a.equipmentKey == b.equipmentKey &&
     a.bodyweight == b.bodyweight &&
     a.isTimed == b.isTimed;
@@ -33,7 +31,7 @@ List<Exercise> exercisesDone(Map<DateTime, List<Exercise>> workouts) {
     for (final day in days)
       for (final e in workouts[day]!)
         if (e.isDone &&
-            seen.add((_name(e), e.equipmentKey, e.bodyweight, e.isTimed)))
+            seen.add((e.key, e.equipmentKey, e.bodyweight, e.isTimed)))
           e,
   ];
 }
@@ -117,7 +115,7 @@ Exercise? lastLogged(Map<DateTime, List<Exercise>> workouts, String name) {
   final days = workouts.keys.toList()..sort((a, b) => b.compareTo(a));
   for (final day in days) {
     for (final e in workouts[day]!.reversed) {
-      if (_name(e) == key) return e;
+      if (e.key == key) return e;
     }
   }
   return null;

@@ -11,6 +11,7 @@ import '../widgets/cardio_dialog.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/finish_sheet.dart';
 import '../widgets/friend_actions.dart';
+import '../widgets/live_builder.dart';
 import '../widgets/progress_sheet.dart';
 import '../widgets/reorder_sheet.dart';
 import '../widgets/ui.dart';
@@ -165,9 +166,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
   @override
   Widget build(BuildContext context) {
     // Rebuilds automatically whenever the store changes.
-    return ListenableBuilder(
+    return LiveBuilder(
       listenable: _store,
-      builder: (context, _) {
+      builder: (context) {
         final exercises = _exercises;
         final sets = countSets(exercises);
         final volume = _store.volumeFor(widget.date);
@@ -238,8 +239,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 child: exercises.isEmpty
                     ? _EmptyWorkout(date: widget.date)
                     : ListView.builder(
-                        // Remembers the position when switching tabs.
-                        key: PageStorageKey(dayId(widget.date)),
                         padding:
                             EdgeInsets.only(bottom: widget.inTab ? 16 : 88),
                         itemCount: exercises.length + 1,

@@ -62,7 +62,7 @@ List<WorkedBy> exercisesWorking(
     if (!e.isDone || target == null) continue;
     final main = target.primary.contains(muscle);
     if (!main && !target.secondary.contains(muscle)) continue;
-    final key = (e.name.trim().toLowerCase(), main);
+    final key = (e.key, main);
     found[key] = (
       name: e.name.trim(),
       sets: sets + (found[key]?.sets ?? 0),

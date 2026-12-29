@@ -100,7 +100,7 @@ List<WorkoutBadge> badgesFor(Map<DateTime, List<Exercise>> workouts) {
         BadgeKind.weight => done.fold(0, (sum, e) => sum + e.volume),
         BadgeKind.heaviest => heaviest,
         BadgeKind.exercises => {
-            for (final e in done) e.name.trim().toLowerCase(),
+            for (final e in done) e.key,
           }.length.toDouble(),
       };
   return [

@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../legal/legal_text.dart';
 import '../models/history.dart' as history;
 import '../models/routine.dart';
+import '../models/shared_workout.dart' show fingerprint;
 import 'set_drafts.dart';
 import 'workout_timer.dart';
 
@@ -33,7 +34,8 @@ class AppStore extends ChangeNotifier {
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _daysSub;
+  final List<StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
+      _daysSubs = [];
 
   String? _uid;
 
@@ -51,6 +53,9 @@ class AppStore extends ChangeNotifier {
 
   /// False until the signed-in user's data has arrived from Firestore.
   bool loaded = false;
+
+  /// True while the data can't be reached. It goes on trying.
+  bool loadProblem = false;
 
   /// Daily water goal in glasses (changed on the Settings page).
   int waterGoal = 8;
@@ -111,7 +116,7 @@ class AppStore extends ChangeNotifier {
 
   void _load(String? uid) {
     _profileSub?.cancel();
-    _daysSub?.cancel();
+    _stopDays();
     _workouts.clear();
     _water.clear();
     drafts.clear();
@@ -125,6 +130,7 @@ class AppStore extends ChangeNotifier {
     routines = const [];
     weightLog.clear();
     loaded = false;
+    loadProblem = false;
     _consentVersion = null;
     _uid = uid;
     notifyListeners();
@@ -167,10 +173,111 @@ class AppStore extends ChangeNotifier {
       agreedAtSignIn = false;
 
       notifyListeners();
-    });
+    }, onError: _loadFailed);
 
-    _daysSub = userDoc.collection('days').snapshots().listen(
-        (snap) => loadDays({for (final d in snap.docs) d.id: d.data()}));
+    _listenToDays(userDoc.collection('days'));
+  }
+
+  void _loadFailed(Object _) {
+    if (loaded) return;
+    loadProblem = true;
+    notifyListeners();
+  }
+
+  void _stopDays() {
+    for (final sub in _daysSubs) {
+      sub.cancel();
+    }
+    _daysSubs.clear();
+  }
+
+  /// How many days back count as recent.
+  static const _recentDays = 42;
+
+  /// Keeps up with the saved days. The recent ones are listened to separately,
+  /// because every change delivers all the days of its listener again.
+  ///
+  /// Without internet and without a saved copy, Firestore says there are no
+  /// days at all. Believing that would save over the real ones later, so it
+  /// waits for the server ([untilServer]).
+  void _listenToDays(CollectionReference<Map<String, dynamic>> days,
+      {bool untilServer = false}) {
+    _stopDays();
+    final now = DateTime.now();
+    final since = dayId(DateTime(now.year, now.month, now.day - _recentDays));
+    final parts = [
+      days.where(FieldPath.documentId, isGreaterThanOrEqualTo: since),
+      days.where(FieldPath.documentId, isLessThan: since),
+    ];
+    final first = List<QuerySnapshot<Map<String, dynamic>>?>.filled(2, null);
+    for (final (i, part) in parts.indexed) {
+      _daysSubs.add(part
+          .snapshots(includeMetadataChanges: untilServer)
+          .listen((snap) {
+        if (loaded) {
+          applyDays({
+            for (final change in snap.docChanges)
+              // What this app is still saving is on the screen already.
+              if (!change.doc.metadata.hasPendingWrites)
+                change.doc.id: change.type == DocumentChangeType.removed
+                    ? null
+                    : change.doc.data(),
+          });
+          return;
+        }
+        first[i] = snap;
+        final all = first.nonNulls;
+        if (all.length < parts.length) return;
+        if (all.every((s) => s.docs.isEmpty) &&
+            all.any((s) => s.metadata.isFromCache)) {
+          loadProblem = true;
+          notifyListeners();
+          if (!untilServer) _listenToDays(days, untilServer: true);
+          return;
+        }
+        loadDays({
+          for (final s in all)
+            for (final d in s.docs) d.id: d.data(),
+        });
+      }, onError: _loadFailed));
+    }
+  }
+
+  static ({List<Exercise> exercises, int water}) _readDay(
+          Map<String, dynamic> data) =>
+      (
+        exercises: [
+          for (final (i, e) in (data['exercises'] as List? ?? const []).indexed)
+            Exercise.fromMap(Map<String, dynamic>.from(e as Map), index: i),
+        ],
+        water: (data['water'] as num?)?.toInt() ?? 0,
+      );
+
+  Map<String, dynamic> _dayMap(DateTime day) => {
+        'exercises': [
+          for (final e in _workouts[day] ?? const <Exercise>[]) e.toMap(),
+        ],
+        'water': _water[day] ?? 0,
+      };
+
+  /// Takes over days that changed, keyed by [dayId]. Null means it was deleted.
+  /// Days that are the same already are left alone, so nothing is redrawn for
+  /// this app's own changes.
+  @visibleForTesting
+  void applyDays(Map<String, Map<String, dynamic>?> changes) {
+    final read = {
+      for (final MapEntry(key: id, value: data) in changes.entries)
+        if (DateTime.parse(id) case final day
+            when fingerprint(data ?? const {'exercises': [], 'water': 0}) !=
+                fingerprint(_dayMap(day)))
+          day: _readDay(data ?? const {}),
+    };
+    if (read.isEmpty) return;
+    read.forEach((day, data) {
+      _workouts[day] = data.exercises;
+      _water[day] = data.water;
+    });
+    notifyListeners();
   }
 
   /// Replaces every day with the saved ones, keyed by [dayId].
@@ -183,12 +290,8 @@ class AppStore extends ChangeNotifier {
     final waters = <DateTime, int>{};
     days.forEach((id, data) {
       final day = DateTime.parse(id);
-      final exercises = [
-        for (final (i, e) in (data['exercises'] as List? ?? const []).indexed)
-          Exercise.fromMap(Map<String, dynamic>.from(e as Map), index: i),
-      ];
+      final (:exercises, :water) = _readDay(data);
       if (exercises.isNotEmpty) workouts[day] = exercises;
-      final water = (data['water'] as num?)?.toInt() ?? 0;
       if (water > 0) waters[day] = water;
     });
 
@@ -199,6 +302,7 @@ class AppStore extends ChangeNotifier {
       ..clear()
       ..addAll(waters);
     loaded = true;
+    loadProblem = false;
     notifyListeners();
   }
 
@@ -318,18 +422,13 @@ class AppStore extends ChangeNotifier {
     if (uid == null) return;
 
     final key = dayKey(day);
-    final exercises = _workouts[key] ?? const <Exercise>[];
-    final water = _water[key] ?? 0;
     final ref =
         _db.collection('users').doc(uid).collection('days').doc(dayId(key));
 
-    if (exercises.isEmpty && water == 0) {
+    if (!hasWorkout(key) && waterFor(key) == 0) {
       await ref.delete(); // don't keep empty days around
     } else {
-      await ref.set({
-        'exercises': exercises.map((e) => e.toMap()).toList(),
-        'water': water,
-      });
+      await ref.set(_dayMap(key));
     }
   }
 

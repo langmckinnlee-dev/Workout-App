@@ -9,6 +9,7 @@ import '../widgets/challenge_guide.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/duel_card.dart';
 import '../widgets/friend_actions.dart';
+import '../widgets/live_builder.dart';
 import '../widgets/ui.dart';
 import 'friend_page.dart';
 import 'wheel_page.dart';
@@ -27,9 +28,9 @@ class ChallengesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = FriendsStore.instance;
-    return ListenableBuilder(
+    return LiveBuilder(
       listenable: store,
-      builder: (context, _) => Scaffold(
+      builder: (context) => Scaffold(
         appBar: PageAppBar('Challenges', actions: [
           IconButton(
             icon: const Icon(Icons.help_outline),

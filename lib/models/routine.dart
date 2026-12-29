@@ -18,8 +18,6 @@ Exercise again(Exercise e) => Exercise(
       note: e.note,
     );
 
-String _key(Exercise e) => e.name.trim().toLowerCase();
-
 /// The kind of workout, without the abs or cardio that was added to it: a leg
 /// day with abs is still a leg day.
 String _kind(List<Exercise> exercises) {
@@ -43,10 +41,10 @@ List<DateTime> workoutsToRepeat(
 
 /// Copies of [from] that aren't in [into] yet.
 List<Exercise> missingFrom(List<Exercise> into, Iterable<Exercise> from) {
-  final have = into.map(_key).toSet();
+  final have = {for (final e in into) e.key};
   return [
     for (final e in from)
-      if (have.add(_key(e))) again(e),
+      if (have.add(e.key)) again(e),
   ];
 }
 

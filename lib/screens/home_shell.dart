@@ -4,6 +4,8 @@ import '../data/app_store.dart';
 import '../data/friends_store.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/live_builder.dart';
+import '../widgets/loading_view.dart';
 import '../widgets/ui.dart';
 import 'calendar_page.dart';
 import 'challenges_page.dart';
@@ -35,8 +37,18 @@ class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   final _pages = PageController();
 
+  /// Which tabs are on screen, with Settings last. The others don't redraw.
+  final _live = [for (var i = 0; i <= _settings; i++) ValueNotifier(i == 0)];
+  bool _swiping = false;
+
+  /// Settings isn't made before it's needed.
+  bool _openedSettings = false;
+
   /// The day on the Workout tab.
-  DateTime _day = dayKey(DateTime.now());
+  final _day = ValueNotifier(dayKey(DateTime.now()));
+
+  /// Made once, so that changing tabs doesn't draw them all again.
+  late List<Widget> _tabs = _makeTabs();
 
   late final AppLifecycleListener _lifecycle;
 
@@ -44,14 +56,26 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     // The app can stay open in the background for days.
-    _lifecycle = AppLifecycleListener(onResume: () => setState(_updateDay));
+    _lifecycle = AppLifecycleListener(onResume: _updateDay);
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _pages.dispose();
+    for (final live in _live) {
+      live.dispose();
+    }
+    _day.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(HomeShell old) {
+    super.didUpdateWidget(old);
+    if (widget.name != old.name || widget.email != old.email) {
+      _tabs = _makeTabs();
+    }
   }
 
   /// Moves on to today, unless a workout is still going on past midnight. A
@@ -60,13 +84,34 @@ class _HomeShellState extends State<HomeShell> {
     final timer = AppStore.instance.timer;
     final busy = (timer.isTimingSet || timer.isResting) &&
         timer.elapsed < const Duration(hours: 4);
-    if (!busy) _day = dayKey(DateTime.now());
+    if (!busy) _day.value = dayKey(DateTime.now());
   }
 
-  void _show(int tab) => setState(() {
-        if (tab == _workout) _updateDay();
-        _tab = tab;
-      });
+  /// While swiping, the tabs on both sides can be seen too.
+  void _updateLive() {
+    for (final (i, live) in _live.indexed) {
+      live.value = i == _tab ||
+          (_swiping && i != _settings && (i - _tab).abs() == 1);
+    }
+  }
+
+  bool _onScroll(ScrollNotification scroll) {
+    if (scroll.depth == 0) {
+      if (scroll is ScrollStartNotification) _swiping = true;
+      if (scroll is ScrollEndNotification) _swiping = false;
+      _updateLive();
+    }
+    return false;
+  }
+
+  void _show(int tab) {
+    if (tab == _workout) _updateDay();
+    setState(() {
+      _tab = tab;
+      _openedSettings |= tab == _settings;
+    });
+    _updateLive();
+  }
 
   void _open(int tab) {
     _show(tab);
@@ -85,22 +130,41 @@ class _HomeShellState extends State<HomeShell> {
       return;
     }
     _updateDay();
-    final added = await addExerciseTo(context, _day);
+    final added = await addExerciseTo(context, _day.value);
     if (added && mounted) _openWorkout();
   }
 
-  /// Only built while it's on screen. Unsaved sets and the timer are kept by the
-  /// store.
-  Widget _workoutTab() => ListenableBuilder(
-        listenable: AppStore.instance,
-        builder: (context, _) => AppStore.instance.loaded
-            ? WorkoutPage(key: ValueKey(_day), date: _day, inTab: true)
+  Widget _workoutTab() => LiveBuilder(
+        listenable: Listenable.merge([AppStore.instance, _day]),
+        builder: (context) => AppStore.instance.loaded
+            ? WorkoutPage(
+                key: ValueKey(_day.value), date: _day.value, inTab: true)
             // Adding before it has loaded would save over it.
             : const Scaffold(
                 appBar: PageAppBar("Today's workout"),
-                body: Center(child: CircularProgressIndicator()),
+                body: LoadingView(),
               ),
       );
+
+  List<Widget> _makeTabs() => [
+        for (final (i, page) in [
+          StatsPage(
+            name: widget.name,
+            onOpenWorkout: _openWorkout,
+            onOpenChallenges: () => _open(_challenges),
+            onOpenSettings: () => _open(_settings),
+          ),
+          CalendarPage(onOpenWorkout: _openWorkout),
+          _workoutTab(),
+          ChallengesPage(name: widget.name, onOpenWorkout: _openWorkout),
+          SettingsPage(
+            name: widget.name,
+            email: widget.email,
+            onBack: () => _open(0),
+          ),
+        ].indexed)
+          _Tab(live: _live[i], child: page),
+      ];
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -113,36 +177,15 @@ class _HomeShellState extends State<HomeShell> {
           body: IndexedStack(
             index: _tab == _settings ? 1 : 0,
             children: [
-              PageView(
-                controller: _pages,
-                onPageChanged: _show,
-                children: [
-                  _KeepPage(
-                    active: _tab == 0,
-                    child: StatsPage(
-                      name: widget.name,
-                      onOpenWorkout: _openWorkout,
-                      onOpenChallenges: () => _open(_challenges),
-                      onOpenSettings: () => _open(_settings),
-                    ),
-                  ),
-                  _KeepPage(
-                    active: _tab == 1,
-                    child: CalendarPage(onOpenWorkout: _openWorkout),
-                  ),
-                  _workoutTab(),
-                  _KeepPage(
-                    active: _tab == _challenges,
-                    child: ChallengesPage(
-                        name: widget.name, onOpenWorkout: _openWorkout),
-                  ),
-                ],
+              NotificationListener(
+                onNotification: _onScroll,
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: _show,
+                  children: _tabs.sublist(0, _settings),
+                ),
               ),
-              SettingsPage(
-                name: widget.name,
-                email: widget.email,
-                onBack: () => _open(0),
-              ),
+              _openedSettings ? _tabs[_settings] : const SizedBox(),
             ],
           ),
           bottomNavigationBar: NavigationBar(
@@ -188,26 +231,33 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 /// Keeps a tab as it was, like the month in the calendar, while another one is
-/// open. The keyboard can't reach it until it's [active] again.
-class _KeepPage extends StatefulWidget {
-  const _KeepPage({required this.active, required this.child});
+/// open. It isn't animated and the keyboard can't reach it until it's [live]
+/// again.
+class _Tab extends StatefulWidget {
+  const _Tab({required this.live, required this.child});
 
-  final bool active;
+  final ValueNotifier<bool> live;
   final Widget child;
 
   @override
-  State<_KeepPage> createState() => _KeepPageState();
+  State<_Tab> createState() => _TabState();
 }
 
-class _KeepPageState extends State<_KeepPage>
-    with AutomaticKeepAliveClientMixin {
+class _TabState extends State<_Tab> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ExcludeFocus(excluding: !widget.active, child: widget.child);
+    return ValueListenableBuilder(
+      valueListenable: widget.live,
+      builder: (context, live, child) => TickerMode(
+        enabled: live,
+        child: ExcludeFocus(excluding: !live, child: child!),
+      ),
+      child: LiveScope(live: widget.live, child: widget.child),
+    );
   }
 }
 

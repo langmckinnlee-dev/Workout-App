@@ -12,6 +12,7 @@ import 'screens/home_shell.dart';
 import 'screens/login_page.dart';
 import 'theme.dart';
 import 'widgets/body_art.dart';
+import 'widgets/loading_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,7 +42,7 @@ class LiftLogApp extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: LoadingView(),
             );
           }
           final user = snapshot.data;

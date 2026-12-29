@@ -26,7 +26,7 @@ class Recovery {
 /// How rested every muscle is on [today].
 Map<MuscleGroup, Recovery> computeRecovery(
     Map<DateTime, List<Exercise>> workouts, DateTime today) {
-  final history = [for (final day in workouts.values) ...day];
+  late final maxes = referenceMaxes(workouts.values.expand((day) => day));
   final longest = MuscleGroup.values.map(recoveryDays).reduce(math.max);
   final sessions = [
     for (final MapEntry(key: day, value: exercises) in workouts.entries)
@@ -35,7 +35,7 @@ Map<MuscleGroup, Recovery> computeRecovery(
         (
           ago: ago,
           stats: computeMuscleStats(exercises,
-              history: history, full: kFullSetsDay),
+              maxes: maxes, full: kFullSetsDay),
         ),
   ];
 
