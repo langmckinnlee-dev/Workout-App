@@ -90,6 +90,10 @@ void main() {
       expect(score(WeeklyGoal.back), 1);
       expect(score(WeeklyGoal.arms), 0);
       expect(score(WeeklyGoal.core), 0);
+      expect(score(WeeklyGoal.shoulders), 0);
+      expect(score(WeeklyGoal.variety), 4);
+      expect(score(WeeklyGoal.bigDay), 2); // the failed attempt doesn't count
+      expect(score(WeeklyGoal.muscles), greaterThanOrEqualTo(3));
     });
 
     test('count records only against earlier weeks', () {

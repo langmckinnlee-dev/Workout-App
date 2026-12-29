@@ -16,6 +16,10 @@ IconData goalIcon(WeeklyGoal goal) => switch (goal) {
       WeeklyGoal.chest => Icons.accessibility_new,
       WeeklyGoal.reps => Icons.repeat,
       WeeklyGoal.arms => Icons.sports_gymnastics,
+      WeeklyGoal.shoulders => Icons.sports_handball,
+      WeeklyGoal.variety => Icons.shuffle,
+      WeeklyGoal.bigDay => Icons.whatshot,
+      WeeklyGoal.muscles => Icons.accessibility,
     };
 
 /// Neighbors on the wheel are easy to tell apart, and each has its name on it.
@@ -30,12 +34,16 @@ Color goalColor(WeeklyGoal goal) => switch (goal) {
       WeeklyGoal.chest => const Color(0xFF1D5FA8),
       WeeklyGoal.reps => const Color(0xFFFF7D18),
       WeeklyGoal.arms => const Color(0xFFE382CD),
+      WeeklyGoal.shoulders => const Color(0xFF0F7A5A),
+      WeeklyGoal.variety => const Color(0xFFF5F5F5),
+      WeeklyGoal.bigDay => const Color(0xFF5B4BD6),
+      WeeklyGoal.muscles => const Color(0xFFA4776C),
     };
 
 /// How far the wheel has to turn, in radians, to stop at [goal]. [within] is
 /// where in the slice, from -1 to 1.
 double turnTo(WeeklyGoal goal, {int fullTurns = 0, double within = 0}) {
-  const slice = 2 * math.pi / 10;
+  final slice = 2 * math.pi / WeeklyGoal.values.length;
   return fullTurns * 2 * math.pi - (goal.index + within * 0.4) * slice;
 }
 

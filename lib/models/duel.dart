@@ -16,7 +16,11 @@ enum WeeklyGoal {
   records('Records', 'Record Breaker', 1),
   chest('Chest', 'Chest Pump', 15),
   reps('Reps', 'Rep Machine', 300),
-  arms('Arms', 'Arms Race', 15);
+  arms('Arms', 'Arms Race', 15),
+  shoulders('Shoulders', 'Boulder Shoulders', 12),
+  variety('Variety', 'Mix It Up', 12),
+  bigDay('Big Day', 'One Big Day', 20),
+  muscles('Muscles', 'All-Rounder', 10);
 
   const WeeklyGoal(this.short, this.title, this.target);
 
@@ -43,18 +47,25 @@ enum WeeklyGoal {
       chest => 'Do $n sets for your chest',
       reps => 'Do $n reps of anything',
       arms => 'Do $n sets for your arms',
+      shoulders => 'Do $n sets for your shoulders',
+      variety => 'Do $n different exercises',
+      bigDay => 'Do $n sets in a single workout',
+      muscles => 'Train $n different muscles',
     };
   }
 
   /// The small print, so nobody has to guess why a set didn't count.
   String get whatCounts => switch (this) {
         workouts => 'Any day with a finished set or some cardio counts.',
-        legs || back || core || chest || arms =>
+        legs || back || core || chest || arms || shoulders =>
           'Counts sets where it is a main muscle of the exercise.',
         cardio => 'Pauses don\'t count.',
         weight => 'Weight times reps, added up over every set.',
         records => 'Beat your heaviest set in an exercise you did before.',
         reps => 'Left and right both count.',
+        variety => 'Each exercise counts once a week, cardio too.',
+        bigDay => 'Only your best day counts, so you can try again.',
+        muscles => 'Counts the main muscles of every exercise you do.',
       };
 
   String format(double score) {
@@ -62,7 +73,10 @@ enum WeeklyGoal {
     String count(String thing) => '$n $thing${score == 1 ? '' : 's'}';
     return switch (this) {
       workouts => count('workout'),
-      legs || back || core || chest || arms => count('set'),
+      legs || back || core || chest || arms || shoulders || bigDay =>
+        count('set'),
+      variety => count('exercise'),
+      muscles => count('muscle'),
       cardio => '$n min',
       weight => '$n lb',
       records => count('record'),
@@ -102,6 +116,13 @@ enum WeeklyGoal {
           .expand((e) => e.sets)
           .fold(0, (sum, s) => sum + s.reps + (s.rightReps ?? 0)),
       arms => setsFor(BodyRegion.arms),
+      shoulders => setsFor(BodyRegion.shoulders),
+      variety =>
+        {for (final e in all) e.name.trim().toLowerCase()}.length.toDouble(),
+      bigDay => days.map(finishedSets).fold(0, math.max).toDouble(),
+      muscles => {for (final e in all) ...?targetOf(e)?.primary}
+          .length
+          .toDouble(),
     };
   }
 }
