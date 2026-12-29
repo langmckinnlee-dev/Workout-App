@@ -355,8 +355,8 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
   final target = targetOf(exercise);
   final main = target?.primary ?? const <MuscleGroup>[];
   final helping = target?.secondary ?? const <MuscleGroup>[];
-  const mainColor = Color(0xFFFFB454);
-  const helpingColor = Color(0xFFA8324F);
+  final mainColor = kHeat.at(1);
+  final helpingColor = kHeat.at(0.5);
 
   List<Widget> section(String title, Color color, List<MuscleGroup> muscles) =>
       [

@@ -28,13 +28,13 @@ class ColorRamp {
       );
 }
 
-/// How much a muscle was trained. It gets steadily brighter, so it also works
-/// for color-blind people.
+/// How much a muscle was trained: gray is a little, yellow is medium and red is
+/// the most. The gray is lighter than [kPlainMuscle], so a muscle with only a
+/// few sets still looks different from one with none.
 const kHeat = ColorRamp([
-  (0.00, Color(0xFF5A2D49)),
-  (0.25, Color(0xFFA8324F)),
-  (0.50, Color(0xFFF0673D)),
-  (1.00, Color(0xFFFFD166)),
+  (0.00, Color(0xFF7F8B98)),
+  (0.50, Color(0xFFFFD43B)),
+  (1.00, Color(0xFFE5302B)),
 ]);
 
 /// How rested a muscle is: orange is tired, teal is ready.
