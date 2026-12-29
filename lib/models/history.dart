@@ -9,6 +9,12 @@ bool _comparable(Exercise a, Exercise b) =>
     a.bodyweight == b.bodyweight &&
     a.isTimed == b.isTimed;
 
+typedef ComparableKey = (String, String?, bool, bool);
+
+/// The same for exercises whose numbers can be compared.
+ComparableKey comparableKey(Exercise e) =>
+    (e.key, e.equipmentKey, e.bodyweight, e.isTimed);
+
 /// Everything finished for one exercise on one day.
 typedef Session = ({DateTime day, List<SetEntry> sets});
 
@@ -30,9 +36,7 @@ List<Exercise> exercisesDone(Map<DateTime, List<Exercise>> workouts) {
   return [
     for (final day in days)
       for (final e in workouts[day]!)
-        if (e.isDone &&
-            seen.add((e.key, e.equipmentKey, e.bodyweight, e.isTimed)))
-          e,
+        if (e.isDone && seen.add(comparableKey(e))) e,
   ];
 }
 
@@ -80,6 +84,10 @@ String setsText(Exercise exercise, List<SetEntry> sets) {
   ]);
 }
 
+/// More weight, or more reps with the same weight.
+bool isHeavier(({double weight, int reps}) a, ({double weight, int reps}) b) =>
+    a.weight > b.weight || (a.weight == b.weight && a.reps > b.reps);
+
 /// The heaviest side of any of [sets] with at least one rep.
 ({double weight, int reps})? heaviest(Iterable<SetEntry> sets) {
   ({double weight, int reps})? best;
@@ -89,11 +97,8 @@ String setsText(Exercise exercise, List<SetEntry> sets) {
       (s.rightWeight ?? 0.0, s.rightReps ?? 0),
     ]) {
       if (reps <= 0) continue; // a failed attempt, or no right side
-      if (best == null ||
-          weight > best.weight ||
-          (weight == best.weight && reps > best.reps)) {
-        best = (weight: weight, reps: reps);
-      }
+      final side = (weight: weight, reps: reps);
+      if (best == null || isHeavier(side, best)) best = side;
     }
   }
   return best;
@@ -132,10 +137,7 @@ int newRecords(List<Exercise> before, List<Exercise> now) {
     final old = personalBest(before, e);
     final best = personalBest(now, e);
     if (old == null || best == null) continue;
-    if (best.weight > old.weight ||
-        (best.weight == old.weight && best.reps > old.reps)) {
-      records++;
-    }
+    if (isHeavier(best, old)) records++;
   }
   return records;
 }

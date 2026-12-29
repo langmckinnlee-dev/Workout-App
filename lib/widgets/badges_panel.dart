@@ -1,132 +1,431 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/badges.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import 'shelf.dart';
+import 'trophy.dart';
 import 'ui.dart';
 
-IconData _icon(BadgeKind kind) => switch (kind) {
-      BadgeKind.workouts => Icons.calendar_month,
-      BadgeKind.weeks => Icons.local_fire_department,
-      BadgeKind.weight => Icons.fitness_center,
-      BadgeKind.heaviest => Icons.trending_up,
-      BadgeKind.exercises => Icons.explore,
+IconData _icon(BadgeGroup group) => switch (group) {
+      BadgeGroup.days => Icons.calendar_month,
+      BadgeGroup.weeks => Icons.local_fire_department,
+      BadgeGroup.weight => Icons.scale,
+      BadgeGroup.plates => Icons.fitness_center,
+      BadgeGroup.bigLifts => Icons.emoji_events,
+      BadgeGroup.reps => Icons.repeat,
+      BadgeGroup.body => Icons.accessibility_new,
+      BadgeGroup.cardio => Icons.directions_run,
+      BadgeGroup.muscles => Icons.sports_gymnastics,
+      BadgeGroup.variety => Icons.explore,
+      BadgeGroup.records => Icons.trending_up,
+      BadgeGroup.dates => Icons.celebration,
+      BadgeGroup.habits => Icons.self_improvement,
     };
 
-/// How many badges are earned and which one is next. Tap it to see them all.
+/// The trophies and the badge that is next. Tap it to see them all.
 class BadgesPanel extends StatelessWidget {
-  const BadgesPanel({super.key, required this.workouts});
+  const BadgesPanel(
+      {super.key, required this.workouts, this.bodyWeights = const {}});
 
   final Map<DateTime, List<Exercise>> workouts;
 
+  /// What the user weighed on which day.
+  final Map<DateTime, double> bodyWeights;
+
   @override
   Widget build(BuildContext context) {
-    final badges = badgesFor(workouts);
-    final earned = badges.where((b) => b.isEarned).length;
+    final badges = badgesFor(workouts, bodyWeights: bodyWeights);
+    final trophies = trophiesFor(badges);
     final next = nextBadge(badges);
     return Panel(
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        constraints: const BoxConstraints(maxWidth: 640),
-        builder: (_) => _AllBadges(badges),
-      ),
+      onTap: () => _showSheet(context, _TrophyCase(trophies)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text('Badges',
-                    style: Theme.of(context).textTheme.titleLarge),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Trophies',
+                        style: Theme.of(context).textTheme.titleLarge),
+                    Text(_earned(badges),
+                        style: const TextStyle(
+                            color: kOrange, fontWeight: FontWeight.w800)),
+                  ],
+                ),
               ),
-              Text('$earned of ${badges.length}',
-                  style: const TextStyle(
-                      color: kOrange, fontWeight: FontWeight.w800)),
               const Icon(Icons.chevron_right, color: kMuted),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, box) => Shelves(
+              _rowsOf([
+                for (final t in trophies)
+                  (
+                    child: TrophyCup(_icon(t.group), color: t.color, size: 42),
+                    label: null,
+                    onTap: null,
+                  ),
+              ], box.maxWidth ~/ 44),
+              itemSize: 42,
+            ),
+          ),
+          const SizedBox(height: 16),
           if (next == null)
             const Text('You earned every badge. Incredible!')
           else
-            _BadgeRow(next, label: 'Next: ${next.title}'),
+            _NextBadge(next),
         ],
       ),
     );
   }
 }
 
-class _AllBadges extends StatelessWidget {
-  const _AllBadges(this.badges);
+/// "4 of 19 badges"
+String _earned(List<WorkoutBadge> badges) =>
+    '${badges.where((b) => b.isEarned).length} of ${badges.length} badges';
 
-  final List<WorkoutBadge> badges;
+void _showSheet(BuildContext context, Widget child) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.88,
+        child: child,
+      ),
+    );
 
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-          children: [
-            Text('Badges', style: Theme.of(context).textTheme.headlineMedium),
-            for (final b in badges)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: _BadgeRow(b),
-              ),
-          ],
-        ),
-      );
-}
-
-class _BadgeRow extends StatelessWidget {
-  const _BadgeRow(this.badge, {this.label});
+class _NextBadge extends StatelessWidget {
+  const _NextBadge(this.badge);
 
   final WorkoutBadge badge;
-  final String? label;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
         child: Row(
           children: [
-            IconBadge(_icon(badge.kind),
-                color: badge.isEarned ? kOrange : kMuted, size: 48),
+            BadgeMedal(badge, _icon(badge.group), color: null, size: 52),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label ?? badge.title,
+                  Text('Next: ${badge.title}',
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w800)),
                   Text(badge.task, style: const TextStyle(color: kMuted)),
-                  if (!badge.isEarned) ...[
-                    const SizedBox(height: 6),
-                    ExcludeSemantics(
-                      child: LinearProgressIndicator(
-                        value: badge.progress,
-                        minHeight: 6,
-                        color: kOrange,
-                        backgroundColor: kSurfaceHigh,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(badge.progressText,
+                  if (badge.progressText case final progress?)
+                    Text(progress,
                         style: const TextStyle(color: kMuted, fontSize: 13)),
-                  ],
                 ],
               ),
             ),
-            if (badge.isEarned) ...[
-              const SizedBox(width: 10),
-              const Icon(Icons.check_circle,
-                  color: kGreen, semanticLabel: 'Earned'),
+          ],
+        ),
+      );
+}
+
+/// Splits [items] into rows of at most [most], all about equally long.
+List<List<T>> _rowsOf<T>(List<T> items, int most) {
+  final rows = (items.length / math.max(1, most)).ceil();
+  final length = (items.length / rows).ceil();
+  return [
+    for (var i = 0; i < items.length; i += length)
+      items.sublist(i, math.min(i + length, items.length)),
+  ];
+}
+
+/// How many tiles fit next to each other. Large text needs more room.
+int _columns(BuildContext context, double width) =>
+    (width / MediaQuery.textScalerOf(context).scale(150)).floor().clamp(1, 3);
+
+/// Puts [children] next to each other in rows. In a row they are equally high.
+class _Tiles extends StatelessWidget {
+  const _Tiles(this.children);
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final columns = _columns(context, box.maxWidth);
+          return Column(
+            children: [
+              for (var i = 0; i < children.length; i += columns)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        for (var j = i; j < i + columns; j++)
+                          Expanded(
+                            child: j < children.length
+                                ? children[j]
+                                : const SizedBox(),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+}
+
+/// Every trophy. Tap one to see its colors and badges.
+class _TrophyCase extends StatelessWidget {
+  const _TrophyCase(this.trophies);
+
+  final List<Trophy> trophies;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        children: [
+          Text('Trophies', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 4),
+          Text('${_earned([for (final t in trophies) ...t.badges])} earned',
+              style: const TextStyle(color: kMuted)),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, box) => Shelves(
+              _rowsOf([
+                for (final t in trophies)
+                  (
+                    child: TrophyCup(_icon(t.group), color: t.color, size: 104),
+                    label: _TrophyLabel(t),
+                    onTap: () => _showSheet(context, _TrophyDetails(t)),
+                  ),
+              ], _columns(context, box.maxWidth)),
+              itemSize: 104,
+            ),
+          ),
+        ],
+      );
+}
+
+class _TrophyLabel extends StatelessWidget {
+  const _TrophyLabel(this.trophy);
+
+  final Trophy trophy;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = trophy.color;
+    return Column(
+      children: [
+        Text(trophy.group.title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        Text(color?.label ?? 'Not earned yet',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: color == null
+                    ? _onWood
+                    : Color.lerp(trophyShades(color).main, Colors.white, 0.5),
+                fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 170),
+          child: _ColorBar(trophy),
+        ),
+        const SizedBox(height: 8),
+        Text(_toNext(trophy),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _onWood, fontSize: 13)),
+      ],
+    );
+  }
+}
+
+/// Less important text on the front of a shelf.
+const _onWood = Color(0xFFD9C6B8);
+
+/// "2 more badges for Emerald"
+String _toNext(Trophy trophy) {
+  final next = trophy.next;
+  if (next == null) return 'Every color earned!';
+  final left = trophy.needed(next) - trophy.earned;
+  return '$left more ${left == 1 ? 'badge' : 'badges'} for ${next.label}';
+}
+
+/// Ten small pieces, colored in as far as the trophy got.
+class _ColorBar extends StatelessWidget {
+  const _ColorBar(this.trophy);
+
+  final Trophy trophy;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        spacing: 3,
+        children: [
+          for (final color in TrophyColor.values)
+            Expanded(
+              child: Container(
+                height: 6,
+                decoration: BoxDecoration(
+                  color:
+                      trophy.has(color)
+                      ? trophyShades(color).main
+                      : Colors.black38,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+        ],
+      );
+}
+
+/// One trophy, all the colors it can have, and its badges as medals.
+class _TrophyDetails extends StatelessWidget {
+  const _TrophyDetails(this.trophy);
+
+  final Trophy trophy;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = trophy.color;
+    final group = trophy.group;
+    final titles = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      children: [
+        Shelves(
+          [
+            [
+              (
+                child: TrophyCup(_icon(group), color: color, size: 168),
+                label: null,
+                onTap: null,
+              ),
             ],
           ],
+          itemSize: 168,
+        ),
+        const SizedBox(height: 14),
+        Text(group.title,
+            textAlign: TextAlign.center, style: titles.headlineMedium),
+        if (color != null)
+          Text('${color.label} trophy',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: asText(trophyShades(color).main),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(_toNext(trophy),
+            textAlign: TextAlign.center, style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 20),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 14,
+          children: [
+            for (final c in TrophyColor.values) _ColorStep(trophy, c),
+          ],
+        ),
+        const SizedBox(height: 28),
+        Text(_earned(trophy.badges), style: titles.titleLarge),
+        if (group.note case final note?)
+          Text(note, style: const TextStyle(color: kMuted)),
+        const SizedBox(height: 14),
+        _Tiles([for (final b in trophy.badges) _BadgeTile(b, color)]),
+      ],
+    );
+  }
+}
+
+/// A color the trophy has or can get, and how many badges it takes.
+class _ColorStep extends StatelessWidget {
+  const _ColorStep(this.trophy, this.color);
+
+  final Trophy trophy;
+  final TrophyColor color;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = trophy.has(color);
+    final needed = trophy.needed(color);
+    return MergeSemantics(
+      child: SizedBox(
+        width: MediaQuery.textScalerOf(context).scale(64),
+        child: Column(
+          children: [
+            Opacity(
+              opacity: has ? 1 : 0.3,
+              child: TrophyCup(_icon(trophy.group), color: color, size: 52),
+            ),
+            const SizedBox(height: 4),
+            Text(color.label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: has ? null : kMuted,
+                    fontSize: 12,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700)),
+            if (has)
+              const Icon(Icons.check_circle,
+                  size: 16, color: kGreen, semanticLabel: 'Earned')
+            else
+              Text('$needed badges',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: kMuted, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BadgeTile extends StatelessWidget {
+  const _BadgeTile(this.badge, this.color);
+
+  final WorkoutBadge badge;
+  final TrophyColor? color;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+          decoration: BoxDecoration(
+            color: kSurfaceHigh,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            children: [
+              BadgeMedal(badge, _icon(badge.group), color: color),
+              const SizedBox(height: 10),
+              Text(badge.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(badge.task,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: kMuted, fontSize: 13)),
+              const Spacer(),
+              const SizedBox(height: 6),
+              if (badge.isEarned)
+                const Text('Earned',
+                    style: TextStyle(
+                        color: kGreen, fontWeight: FontWeight.w700))
+              else
+                Text([?badge.progressText, badge.level.label].join(' · '),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13)),
+            ],
+          ),
         ),
       );
 }

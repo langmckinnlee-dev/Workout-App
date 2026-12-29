@@ -20,7 +20,8 @@ with Flutter and Firebase.
   30 days or all time, plus an estimate of how rested each muscle is
 - Tap a muscle for its weekly sets, the exercises that worked it and tips
 - A summary when you finish a workout, which you can copy to share
-- Badges for workouts, streaks, heavy lifts and trying new exercises
+- 13 trophies that go from gray to pink diamond as you earn their 165 badges, for
+  things like streaks, heavy lifts, cardio and lifting as much as a school bus
 - A suggestion for today: push, pull or legs, whichever has rested longest
 - Calendar of past workouts
 - Swipe left or right to go between the tabs

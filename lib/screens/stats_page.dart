@@ -97,7 +97,8 @@ class _StatsPageState extends State<StatsPage> {
                   ),
                 ),
                 gap,
-                BadgesPanel(workouts: store.workouts),
+                BadgesPanel(
+                    workouts: store.workouts, bodyWeights: store.weightLog),
                 gap,
                 MusclePanel(workouts: store.workouts, today: today),
               ],
