@@ -1,0 +1,194 @@
+import 'package:flutter_application_1/data/set_drafts.dart';
+import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter_application_1/widgets/exercise_card.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+final _day = DateTime(2026, 12, 14);
+
+/// Lists exercise cards the same way WorkoutPage does, without Firebase.
+/// Every save rebuilds the exercises from their maps, like Firestore does.
+class _TestPage extends StatefulWidget {
+  const _TestPage(this.exercises, this.drafts);
+
+  final List<Exercise> exercises;
+  final SetDrafts drafts;
+
+  @override
+  State<_TestPage> createState() => _TestPageState();
+}
+
+class _TestPageState extends State<_TestPage> {
+  void _save() => setState(() {
+        final maps = [for (final e in widget.exercises) e.toMap()];
+        widget.exercises
+          ..clear()
+          ..addAll([
+            for (final (i, m) in maps.indexed) Exercise.fromMap(m, index: i),
+          ]);
+      });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: ListView.builder(
+          itemCount: widget.exercises.length,
+          itemBuilder: (context, i) {
+            final e = widget.exercises[i];
+            return ExerciseCard(
+              key: ValueKey(e.id),
+              exercise: e,
+              drafts: widget.drafts.of(_day, e),
+              onDeleteSet: (index) {
+                e.sets.removeAt(index);
+                _save();
+              },
+              onDeleteExercise: () {
+                widget.exercises.remove(e);
+                widget.drafts.remove(_day, e);
+                _save();
+              },
+              onChanged: _save,
+            );
+          },
+        ),
+      );
+}
+
+void main() {
+  late SetDrafts drafts;
+  setUp(() => drafts = SetDrafts());
+
+  Future<void> open(WidgetTester tester, List<Exercise> exercises) {
+    // Tall enough to show three cards at once.
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    return tester.pumpWidget(MaterialApp(home: _TestPage(exercises, drafts)));
+  }
+
+  Finder inCard(String name, Finder finder) => find.descendant(
+        of: find.ancestor(
+            of: find.text(name), matching: find.byType(ExerciseCard)),
+        matching: finder,
+      );
+
+  /// Taps "Add set" on a card and fills its boxes in order.
+  Future<void> typeSet(
+      WidgetTester tester, String name, List<String> values) async {
+    final button = inCard(name, find.text('Add set'));
+    await tester.tap(button);
+    await tester.pump();
+    for (final (i, value) in values.indexed) {
+      await tester.enterText(
+          inCard(name, find.byType(TextField)).at(i), value);
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+  }
+
+  Future<void> tapInCard(WidgetTester tester, String name, Finder f) async {
+    final target = inCard(name, f);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('unsaved sets survive scrolling off screen', (tester) async {
+    await open(tester, [for (var i = 0; i < 12; i++) Exercise('Lift $i')]);
+    await typeSet(tester, 'Lift 0', ['135', '8']);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    expect(find.text('Lift 0'), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 9000));
+    await tester.pumpAndSettle();
+
+    expect(inCard('Lift 0', find.text('135')), findsOneWidget);
+    expect(inCard('Lift 0', find.text('8')), findsOneWidget);
+  });
+
+  testWidgets('unsaved sets survive leaving and reopening the page',
+      (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+    await typeSet(tester, 'Bench', ['135', '8']);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, exercises);
+
+    expect(inCard('Bench', find.text('135')), findsOneWidget);
+  });
+
+  testWidgets('deleting an exercise deletes only its own unsaved sets',
+      (tester) async {
+    await open(tester, [Exercise('Bench'), Exercise('Squat')]);
+    await typeSet(tester, 'Bench', ['135', '8']);
+    await typeSet(tester, 'Squat', ['225', '5']);
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+
+    expect(find.text('135'), findsNothing);
+    expect(inCard('Squat', find.text('225')), findsOneWidget);
+  });
+
+  testWidgets('works for old workouts that were saved without ids',
+      (tester) async {
+    await open(tester, [
+      for (final (i, name) in ['Bench', 'Squat', 'Row'].indexed)
+        Exercise.fromMap({'name': name}, index: i),
+    ]);
+    await typeSet(tester, 'Squat', ['225', '5']);
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+
+    expect(inCard('Squat', find.text('225')), findsOneWidget);
+    expect(inCard('Row', find.byType(TextField)), findsNothing);
+  });
+
+  testWidgets('saving one exercise keeps unsaved sets on the others',
+      (tester) async {
+    final exercises = [Exercise('Bench'), Exercise('Squat')];
+    await open(tester, exercises);
+    await typeSet(tester, 'Squat', ['225', '5']);
+    await typeSet(tester, 'Bench', ['135', '8']);
+
+    await tapInCard(tester, 'Bench', find.text('Save'));
+
+    expect(exercises[0].sets.single.weight, 135);
+    expect(exercises[0].sets.single.reps, 8);
+    expect(inCard('Bench', find.byType(TextField)), findsNothing);
+    expect(inCard('Squat', find.text('225')), findsOneWidget);
+  });
+
+  testWidgets('a half-filled set is not saved or lost', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+    await typeSet(tester, 'Bench', ['135']);
+
+    await tapInCard(tester, 'Bench', find.text('Save'));
+
+    expect(exercises.single.sets, isEmpty);
+    expect(inCard('Bench', find.text('135')), findsOneWidget);
+    expect(find.text('Fill in every box in the set, then save.'),
+        findsOneWidget);
+  });
+
+  testWidgets('a unilateral set saves both sides', (tester) async {
+    final exercises = [Exercise('Lunge', unilateral: true)];
+    await open(tester, exercises);
+    await typeSet(tester, 'Lunge', ['40', '10', '35', '9']);
+
+    await tapInCard(tester, 'Lunge', find.text('Save'));
+
+    final set = exercises.single.sets.single;
+    expect((set.weight, set.reps), (40, 10));
+    expect((set.rightWeight, set.rightReps), (35, 9));
+  });
+
+  test('unsaved sets are separate for each day', () {
+    // Old exercises can share an id across days.
+    final e = Exercise.fromMap({'name': 'Bench'});
+    drafts.of(_day, e).add(SetDraft());
+    expect(drafts.of(_day.add(const Duration(days: 1)), e), isEmpty);
+    expect(drafts.of(_day.add(const Duration(hours: 5)), e), hasLength(1));
+  });
+}

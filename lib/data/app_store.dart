@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'set_drafts.dart';
+
 
 
 /// Holds the signed-in user's data and keeps it in sync with Firestore.
@@ -30,6 +32,9 @@ class AppStore extends ChangeNotifier {
   final Map<DateTime, List<Exercise>> _workouts = {};
   final Map<DateTime, int> _water = {};
 
+  /// Sets that have been typed in but not saved yet.
+  final SetDrafts drafts = SetDrafts();
+
   /// False until the signed-in user's data has arrived from Firestore.
   bool loaded = false;
 
@@ -53,6 +58,7 @@ class AppStore extends ChangeNotifier {
     _daysSub?.cancel();
     _workouts.clear();
     _water.clear();
+    drafts.clear();
     waterGoal = 8;
     hiddenExercises.clear();
     exerciseEdits.clear();
@@ -86,9 +92,11 @@ class AppStore extends ChangeNotifier {
       for (final doc in snap.docs) {
         final day = DateTime.parse(doc.id);
         final data = doc.data();
-        final exercises = (data['exercises'] as List? ?? const [])
-            .map((e) => Exercise.fromMap(Map<String, dynamic>.from(e as Map)))
-            .toList();
+        final exercises = [
+          for (final (i, e)
+              in (data['exercises'] as List? ?? const []).indexed)
+            Exercise.fromMap(Map<String, dynamic>.from(e as Map), index: i),
+        ];
         if (exercises.isNotEmpty) _workouts[day] = exercises;
         final water = (data['water'] as num?)?.toInt() ?? 0;
         if (water > 0) _water[day] = water;

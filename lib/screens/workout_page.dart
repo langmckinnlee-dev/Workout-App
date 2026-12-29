@@ -80,13 +80,18 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         itemBuilder: (context, i) {
                           final e = exercises[i];
                           return ExerciseCard(
+                            // Keeps each card with its own exercise when
+                            // another one is deleted.
+                            key: ValueKey(e.id),
                             exercise: e,
+                            drafts: _store.drafts.of(widget.date, e),
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);
                             },
                             onDeleteExercise: () {
                               exercises.remove(e);
+                              _store.drafts.remove(widget.date, e);
                               _store.saveDay(widget.date);
                             },
                             // Saves the intensity slider and "to failure" box.

@@ -1,3 +1,4 @@
+import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,12 +8,18 @@ class ExerciseCard extends StatefulWidget {
   const ExerciseCard({
     super.key,
     required this.exercise,
+    required this.drafts,
     required this.onDeleteSet,
     required this.onDeleteExercise,
     this.onChanged,
   });
 
   final Exercise exercise;
+
+  /// Blank sets that have been added but not saved yet. The card adds to and
+  /// removes from this list, but the page owns it.
+  final List<SetDraft> drafts;
+
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
 
@@ -26,6 +33,7 @@ class ExerciseCard extends StatefulWidget {
 
 class _ExerciseCardState extends State<ExerciseCard> {
   Exercise get exercise => widget.exercise;
+  List<SetDraft> get _drafts => widget.drafts;
 
   String _intensityLabel(int i) {
     if (i <= 3) return 'Easy';
@@ -35,27 +43,16 @@ class _ExerciseCardState extends State<ExerciseCard> {
     return 'Max effort';
   }
 
-  /// Blank sets that have been added but not saved yet.
-  final List<_Draft> _drafts = [];
+  void _addSet() => setState(() => _drafts.add(SetDraft()));
 
-  @override
-  void dispose() {
-    for (final d in _drafts) {
-      d.dispose();
-    }
-    super.dispose();
-  }
-
-  void _addSet() => setState(() => _drafts.add(_Draft()));
-
-  void _removeDraft(_Draft d) {
+  void _removeDraft(SetDraft d) {
     setState(() => _drafts.remove(d));
     WidgetsBinding.instance.addPostFrameCallback((_) => d.dispose());
   }
 
   /// Saves every filled-in set. Untouched blank ones stay on the card.
   void _save() {
-    final saved = <_Draft>[];
+    final saved = <SetDraft>[];
     final sets = <SetEntry>[];
 
     for (final d in _drafts) {
@@ -103,7 +100,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   /// The blank box for one set that hasn't been saved.
-  Widget _draftBox(int number, _Draft d) {
+  Widget _draftBox(int number, SetDraft d) {
     final both = exercise.unilateral;
     return Container(
       key: ObjectKey(d),
@@ -353,20 +350,5 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ),
       ),
     );
-  }
-}
-
-/// Text typed into one unsaved set.
-class _Draft {
-  final weight = TextEditingController();
-  final reps = TextEditingController();
-  final rightWeight = TextEditingController();
-  final rightReps = TextEditingController();
-
-  void dispose() {
-    weight.dispose();
-    reps.dispose();
-    rightWeight.dispose();
-    rightReps.dispose();
   }
 }

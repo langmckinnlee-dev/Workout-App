@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'muscle_group.dart';
 
 /// One set. For a unilateral exercise, weight/reps are the LEFT side
@@ -46,12 +48,17 @@ class SetEntry {
 class Exercise {
   Exercise(
     this.name, {
+    String? id,
     this.primary = const [],
     this.secondary = const [],
     this.toFailure = false,
     this.intensity = 8,
     this.unilateral = false,
-  });
+  }) : id = id ?? _newId();
+
+  /// Identifies this entry within its day. It stays the same when the day is
+  /// reloaded from Firestore, even though the Exercise object is a new one.
+  final String id;
 
   final String name;
 
@@ -77,6 +84,7 @@ class Exercise {
   double get volume => sets.fold<double>(0, (sum, s) => sum + s.volume);
 
   Map<String, dynamic> toMap() => {
+        'id': id,
         'name': name,
         'sets': sets.map((s) => s.toMap()).toList(),
         'primary': primary.map((m) => m.name).toList(),
@@ -86,9 +94,12 @@ class Exercise {
         'unilateral': unilateral,
       };
 
-  factory Exercise.fromMap(Map<String, dynamic> m) {
+  /// [index] is the exercise's position in its day. Workouts saved before
+  /// exercises had ids use it as their id until the day is next saved.
+  factory Exercise.fromMap(Map<String, dynamic> m, {int index = 0}) {
     final e = Exercise(
       m['name'] as String,
+      id: m['id'] as String? ?? 'old-$index',
       primary: _parseMuscles(m['primary']),
       secondary: _parseMuscles(m['secondary']),
       toFailure: m['toFailure'] as bool? ?? false,
@@ -100,6 +111,12 @@ class Exercise {
     }
     return e;
   }
+
+  static final _random = math.Random();
+
+  static String _newId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
+      '${_random.nextInt(0x7fffffff).toRadixString(36)}';
 
   /// Turns saved muscle names back into MuscleGroups (unknown names are skipped).
   static List<MuscleGroup> _parseMuscles(Object? raw) => [
