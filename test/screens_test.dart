@@ -453,6 +453,50 @@ void main() {
     }
   });
 
+  testWidgets('only the last workout of each kind can be done again',
+      (tester) async {
+    DateTime ago(int days) =>
+        DateTime(today.year, today.month, today.day - days);
+    void log(int days, List<String> names) {
+      addTearDown(store.exercisesFor(ago(days)).clear);
+      store.exercisesFor(ago(days)).addAll([
+        for (final name in names)
+          kPresetExercises.firstWhere((p) => p.name == name).toExercise()
+            ..sets.add(SetEntry(weight: 100, reps: 10)),
+      ]);
+    }
+
+    log(1, ['Bench Press']);
+    log(2, ['Back Squat', 'Crunch']); // legs with abs
+    log(3, ['Overhead Press']); // an older push day
+    log(4, ['Leg Press']); // an older leg day
+    log(5, ['Barbell Row']);
+    log(6, ['Back Squat', 'Bench Press']); // both, so another kind
+    log(7, ['Crunch']);
+    expect(workoutsToRepeat(store.workouts, today),
+        [for (final days in [1, 2, 5, 6, 7]) ago(days)]);
+
+    await open(tester, WorkoutPage(date: today));
+    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('Overhead Press'), findsNothing);
+    expect(find.text('New here? Try one of these'), findsNothing);
+  });
+
+  testWidgets('starter workouts go away even with one kind of workout',
+      (tester) async {
+    for (final days in [1, 2, 3]) {
+      expect(store.workoutDays().length, lessThan(3));
+      final day = DateTime(today.year, today.month, today.day - days);
+      addTearDown(store.exercisesFor(day).clear);
+      store.exercisesFor(day).add(Exercise('Bench Press')
+        ..sets.add(SetEntry(weight: 100, reps: 10)));
+    }
+    await open(tester, WorkoutPage(date: today));
+    expect(find.text('Or do one again'), findsOneWidget);
+    expect(find.text('New here? Try one of these'), findsNothing);
+  });
+
   testWidgets('a note comes back the next time', (tester) async {
     logBench();
     await open(tester, WorkoutPage(date: today));

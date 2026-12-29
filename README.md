@@ -8,8 +8,8 @@ with Flutter and Firebase.
 - Log exercises, sets, weight and reps, with left and right sides tracked
   separately for unilateral lifts
 - New sets are filled in with last time's numbers, and saved sets can be edited
-- Save workouts as routines, or repeat an earlier one with one tap. New users
-  get a few to start with
+- Save workouts as routines, or repeat the last one of each kind with one tap.
+  New users get a few to start with
 - Set and rest timers, with an alert when you've rested long enough
 - A plate calculator with warm-up sets for barbell lifts
 - A note for each exercise that comes back the next time

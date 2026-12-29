@@ -1,5 +1,6 @@
 import 'exercise_library.dart';
 import 'workout.dart';
+import 'workout_summary.dart';
 
 /// The same exercise with the same setup, but without any sets. Sets suggest
 /// last time's numbers by themselves.
@@ -19,22 +20,25 @@ Exercise again(Exercise e) => Exercise(
 
 String _key(Exercise e) => e.name.trim().toLowerCase();
 
-/// The newest workouts from before [today] that aren't the same as each other,
-/// newest first. Two are the same if they have the same exercises.
+/// The kind of workout, without the abs or cardio that was added to it: a leg
+/// day with abs is still a leg day.
+String _kind(List<Exercise> exercises) {
+  final types = workoutTypes(exercises);
+  final main = types
+      .where((t) => t != WorkoutType.abs && t != WorkoutType.cardio)
+      .toList();
+  return typeLabel(main.isEmpty ? [types.first] : main);
+}
+
+/// The last workout of each kind from before [today], newest first.
 List<DateTime> workoutsToRepeat(
-    Map<DateTime, List<Exercise>> workouts, DateTime today,
-    {int limit = 5}) {
+    Map<DateTime, List<Exercise>> workouts, DateTime today) {
   final days = [
     for (final MapEntry(key: day, value: exercises) in workouts.entries)
       if (day.isBefore(dayKey(today)) && exercises.isNotEmpty) day,
   ]..sort((a, b) => b.compareTo(a));
   final seen = <String>{};
-  return days
-      .where((day) =>
-          seen.add(((workouts[day]!.map(_key).toSet().toList())..sort())
-              .join('\n')))
-      .take(limit)
-      .toList();
+  return days.where((day) => seen.add(_kind(workouts[day]!))).toList();
 }
 
 /// Copies of [from] that aren't in [into] yet.
