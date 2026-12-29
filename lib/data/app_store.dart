@@ -55,6 +55,9 @@ class AppStore extends ChangeNotifier {
   /// Daily water goal in glasses (changed on the Settings page).
   int waterGoal = 8;
 
+  /// Workouts to do each week (changed on the Settings page).
+  int weeklyGoal = 3;
+
   /// Seconds of rest after which the timer says to go again, or null for never.
   int? restGoal;
 
@@ -111,6 +114,7 @@ class AppStore extends ChangeNotifier {
     drafts.clear();
     timer.stop();
     waterGoal = 8;
+    weeklyGoal = 3;
     restGoal = null;
     bodyWeight = null;
     hiddenExercises.clear();
@@ -130,6 +134,7 @@ class AppStore extends ChangeNotifier {
       waterGoal = (data?['waterGoal'] as num?)?.toInt() ?? 8;
       bodyWeight = (data?['bodyWeight'] as num?)?.toDouble();
       restGoal = (data?['restGoal'] as num?)?.toInt();
+      weeklyGoal = ((data?['weeklyGoal'] as num?)?.toInt() ?? 3).clamp(1, 7);
 
       hiddenExercises
         ..clear()
@@ -215,6 +220,7 @@ class AppStore extends ChangeNotifier {
       'waterGoal': waterGoal,
       'bodyWeight': bodyWeight,
       'restGoalSeconds': restGoal,
+      'weeklyGoal': weeklyGoal,
       'agreedToTermsVersion': _consentVersion,
       'hiddenExercises': hiddenExercises.toList(),
       'exerciseEdits': exerciseEdits,
@@ -393,6 +399,12 @@ class AppStore extends ChangeNotifier {
         .collection('users')
         .doc(uid)
         .set({'waterGoal': goal}, SetOptions(merge: true));
+  }
+
+  void setWeeklyGoal(int workouts) {
+    weeklyGoal = workouts;
+    notifyListeners();
+    _userDoc?.set({'weeklyGoal': workouts}, SetOptions(merge: true));
   }
 
   void setRestGoal(int? seconds) {

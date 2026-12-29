@@ -118,6 +118,36 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     Row(
                       children: [
+                        const IconBadge(Icons.local_fire_department,
+                            color: kOrange),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Text('Weekly workout goal', style: title),
+                        ),
+                        Text('${store.weeklyGoal} a week', style: value),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Slider(
+                      value: store.weeklyGoal.toDouble(),
+                      min: 1,
+                      max: 7,
+                      divisions: 6,
+                      inactiveColor: kSurfaceHigh,
+                      label: '${store.weeklyGoal}',
+                      semanticFormatterCallback: (v) =>
+                          'Weekly workout goal, ${v.round()} workouts',
+                      onChanged: (v) => store.setWeeklyGoal(v.round()),
+                    ),
+                  ],
+                ),
+              ),
+              gap,
+              Panel(
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
                         const IconBadge(Icons.water_drop),
                         const SizedBox(width: 14),
                         const Expanded(

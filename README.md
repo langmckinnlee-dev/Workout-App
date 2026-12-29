@@ -17,6 +17,7 @@ with Flutter and Firebase.
   30 days or all time, plus an estimate of how rested each muscle is
 - Tap a muscle for its weekly sets, the exercises that worked it and tips
 - Calendar of past workouts
+- A weekly workout goal, and how many weeks in a row you reached it
 - Daily water tracking with a goal
 - Cardio by time and distance
 - Friends, added by code, who can see each other's last 30 days of workouts

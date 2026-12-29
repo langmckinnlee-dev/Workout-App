@@ -4,6 +4,7 @@ import '../data/app_store.dart';
 import '../data/friends_store.dart';
 import '../models/duel.dart';
 import '../models/fun_fact.dart';
+import '../models/streak.dart';
 import '../models/workout.dart';
 import '../theme.dart';
 import '../widgets/goal_wheel.dart';
@@ -76,6 +77,8 @@ class _StatsPageState extends State<StatsPage> {
                   _challenge(duel, today),
                   gap,
                 ],
+                _goal(store, today),
+                gap,
                 _week(store, today),
                 gap,
                 IntrinsicHeight(
@@ -200,6 +203,60 @@ class _StatsPageState extends State<StatsPage> {
             ),
           ),
           const Icon(Icons.chevron_right, color: kMuted),
+        ],
+      ),
+    );
+  }
+
+  /// Workouts this week out of the goal, and the weeks in a row it was reached.
+  Widget _goal(AppStore store, DateTime today) {
+    final streak = WeekStreak(store.workoutDays(), today, store.weeklyGoal);
+    final left = streak.goal - streak.done;
+    return Panel(
+      onTap: widget.onOpenSettings,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Weekly goal',
+                    style: Theme.of(context).textTheme.titleLarge),
+              ),
+              if (streak.weeks > 0) ...[
+                const Icon(Icons.local_fire_department, color: kOrange),
+                const SizedBox(width: 4),
+                Text('${_count(streak.weeks, 'week')} in a row',
+                    style: const TextStyle(
+                        color: kOrange, fontWeight: FontWeight.w800)),
+              ],
+            ],
+          ),
+          Text(
+            left <= 0
+                ? 'Done! ${_count(streak.done, 'workout')} this week.'
+                : '${streak.done} of ${_count(streak.goal, 'workout')}. '
+                    '$left to go by Saturday.',
+            style: const TextStyle(color: kMuted),
+          ),
+          const SizedBox(height: 14),
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < streak.goal; i++)
+                  Expanded(
+                    child: Container(
+                      height: 12,
+                      margin: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                      decoration: BoxDecoration(
+                        color: i < streak.done ? kGreen : kSurfaceHigh,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
