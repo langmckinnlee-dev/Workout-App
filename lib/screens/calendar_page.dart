@@ -1,8 +1,9 @@
-import 'package:flutter_application_1/data/app_store.dart';
-import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_store.dart';
+import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/ui.dart';
 import 'workout_page.dart';
 
 class CalendarPage extends StatefulWidget {
@@ -32,130 +33,198 @@ class _CalendarPageState extends State<CalendarPage> {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
   }
 
+  void _openDay(DateTime day) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => WorkoutPage(date: day)),
+      );
+
   @override
   Widget build(BuildContext context) {
     final store = AppStore.instance;
+    return Scaffold(
+      appBar: const PageAppBar('Calendar'),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final days = store.workoutDays(month: _month);
+          final volume =
+              days.fold<double>(0, (sum, d) => sum + store.volumeFor(d));
+          return PageBody(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              children: [
+                Panel(child: _monthGrid(store)),
+                const SizedBox(height: 14),
+                Panel(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: BigStat('${days.length}',
+                            days.length == 1 ? 'workout' : 'workouts'),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: BigStat(
+                            '${formatNumber(volume)} lb', 'lifted this month'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                if (days.isEmpty)
+                  const Text(
+                    'No workouts this month. Tap any day to add one.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: kMuted),
+                  )
+                else ...[
+                  Text('Workouts',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  for (final day in days) ...[
+                    const SizedBox(height: 10),
+                    _workoutRow(store, day),
+                  ],
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _monthGrid(AppStore store) {
     final today = dayKey(DateTime.now());
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
     // Sunday-first grid: DateTime.weekday is Mon=1..Sun=7, so Sun % 7 = 0.
     final leadingBlanks = _month.weekday % 7;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calendar',
-            style: TextStyle(color: kBlue, fontWeight: FontWeight.bold)),
-      ),
-      body: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: () => _changeMonth(-1),
-                  ),
-                  Text(
-                    '${_monthNames[_month.month - 1]} ${_month.year}',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: () => _changeMonth(1),
-                  ),
-                ],
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${_monthNames[_month.month - 1]} ${_month.year}',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final label in _weekdayLabels)
-                    Expanded(
-                      child: Center(
-                        child: Text(label,
-                            style: const TextStyle(color: Colors.white54)),
-                      ),
-                    ),
-                ],
+            ),
+            IconButton.filledTonal(
+              tooltip: 'Previous month',
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => _changeMonth(-1),
+            ),
+            const SizedBox(width: 4),
+            IconButton.filledTonal(
+              tooltip: 'Next month',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => _changeMonth(1),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            for (final label in _weekdayLabels)
+              Expanded(
+                child: Center(
+                  child: Text(label, style: const TextStyle(color: kMuted)),
+                ),
               ),
-              const SizedBox(height: 8),
-              GridView.count(
-                crossAxisCount: 7,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  for (var i = 0; i < leadingBlanks; i++) const SizedBox(),
-                  for (var d = 1; d <= daysInMonth; d++)
-                    _DayCell(
-                      day: DateTime(_month.year, _month.month, d),
-                      isToday:
-                          dayKey(DateTime(_month.year, _month.month, d)) ==
-                              today,
-                      hasWorkout: store
-                          .hasWorkout(DateTime(_month.year, _month.month, d)),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => WorkoutPage(
-                              date: DateTime(_month.year, _month.month, d)),
-                        ),
-                      ),
-                    ),
-                ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        GridView.count(
+          crossAxisCount: 7,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            for (var i = 0; i < leadingBlanks; i++) const SizedBox(),
+            for (var d = 1; d <= daysInMonth; d++)
+              _dayCell(store, DateTime(_month.year, _month.month, d), today),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// A filled circle means there was a workout. Today has a blue ring.
+  Widget _dayCell(AppStore store, DateTime day, DateTime today) {
+    final trained = store.hasWorkout(day);
+    final isToday = day == today;
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: trained ? kGreen : Colors.transparent,
+        shape: CircleBorder(
+          side: isToday
+              ? const BorderSide(color: kBlue, width: 3)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openDay(day),
+          child: Center(
+            child: Text(
+              '${day.day}',
+              semanticsLabel: '${shortDate(day)}${trained ? ', workout' : ''}',
+              style: TextStyle(
+                fontSize: 15,
+                color: trained
+                    ? Colors.black
+                    : (day.isAfter(today) ? kMuted : Colors.white),
+                fontWeight:
+                    trained || isToday ? FontWeight.w800 : FontWeight.w500,
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-class _DayCell extends StatelessWidget {
-  const _DayCell({
-    required this.day,
-    required this.isToday,
-    required this.hasWorkout,
-    required this.onTap,
-  });
-
-  final DateTime day;
-  final bool isToday;
-  final bool hasWorkout;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: isToday ? Border.all(color: kBlue, width: 2) : null,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text('${day.day}',
-                style: TextStyle(
-                    color: isToday ? kBlue : Colors.white,
-                    fontWeight: isToday ? FontWeight.bold : null)),
-            const SizedBox(height: 4),
-            // Green dot = a workout was logged that day.
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: hasWorkout ? kGreen : Colors.transparent,
-              ),
+  Widget _workoutRow(AppStore store, DateTime day) {
+    final exercises = store.exercisesFor(day);
+    return Panel(
+      padding: const EdgeInsets.all(14),
+      onTap: () => _openDay(day),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: kSurfaceHigh,
+              borderRadius: BorderRadius.circular(14),
             ),
-          ],
-        ),
+            child: Text(
+              '${day.day}',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  exercises.map((e) => e.name).join(', '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${shortDate(day)} · ${formatNumber(store.volumeFor(day))} lb',
+                  style: const TextStyle(color: kMuted),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: kMuted),
+        ],
       ),
     );
   }
