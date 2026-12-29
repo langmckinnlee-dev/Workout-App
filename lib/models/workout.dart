@@ -7,7 +7,7 @@ export 'equipment.dart';
 
 /// How a set ended.
 enum SetOutcome {
-  completed('Completed'),
+  completed('Done'),
 
   /// Every logged rep went up, but there wasn't another one left.
   toFailure('To failure'),
@@ -190,6 +190,10 @@ class Exercise {
 
 String formatWeight(double w) =>
     w % 1 == 0 ? w.toStringAsFixed(0) : w.toString();
+
+/// 12345.6 -> "12,346"
+String formatNumber(num n) => n.round().toString().replaceAllMapped(
+    RegExp(r'\d(?=(\d{3})+$)'), (m) => '${m[0]},');
 
 /// 95 -> "1:35"
 String formatSeconds(int seconds) =>

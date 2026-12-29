@@ -1,3 +1,4 @@
+import 'package:flutter_application_1/models/fun_fact.dart';
 import 'package:flutter_application_1/models/muscle_group.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,18 @@ void main() {
     final day = DateTime(2026, 3, 7, 18, 30);
     expect(dayId(day), '2026-03-07');
     expect(DateTime.parse(dayId(day)), dayKey(day));
+  });
+
+  test('big numbers get commas', () {
+    expect(formatNumber(950), '950');
+    expect(formatNumber(7800.4), '7,800');
+    expect(formatNumber(1234567), '1,234,567');
+  });
+
+  test('totals are compared to something heavy', () {
+    expect(heavyComparison(500), isNull);
+    expect(heavyComparison(1100), 'About 1 grand piano');
+    expect(heavyComparison(156195), 'About 13 elephants');
   });
 
   test('times are shown as minutes and seconds', () {

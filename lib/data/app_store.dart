@@ -24,7 +24,7 @@ class AppStore extends ChangeNotifier {
 
   static final AppStore instance = AppStore._();
 
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  late final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
@@ -128,6 +128,15 @@ class AppStore extends ChangeNotifier {
 
   double volumeFor(DateTime day) => (_workouts[dayKey(day)] ?? const [])
       .fold<double>(0, (sum, e) => sum + e.volume);
+
+  /// Days with a workout, newest first. Pass [month] for just that month.
+  List<DateTime> workoutDays({DateTime? month}) => [
+        for (final day in _workouts.keys)
+          if (hasWorkout(day) &&
+              (month == null ||
+                  (day.year == month.year && day.month == month.month)))
+            day,
+      ]..sort((a, b) => b.compareTo(a));
 
   double get allTimeVolume =>
       _workouts.keys.fold<double>(0, (sum, d) => sum + volumeFor(d));
