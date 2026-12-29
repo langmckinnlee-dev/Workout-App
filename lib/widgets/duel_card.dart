@@ -19,6 +19,7 @@ class DuelCard extends StatelessWidget {
     required this.onSpin,
     required this.onGiveUp,
     required this.onCancel,
+    this.onLog,
   });
 
   final Duel duel;
@@ -32,6 +33,9 @@ class DuelCard extends StatelessWidget {
 
   /// Turns down or takes back a challenge that hasn't started.
   final VoidCallback onCancel;
+
+  /// Opens today's workout.
+  final VoidCallback? onLog;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +111,12 @@ class DuelCard extends StatelessWidget {
             _score(goal, me, 'You', kBlue),
             const SizedBox(height: 14),
             _score(goal, them, name, const Color(0xFF8593A6)),
+            if (!over) ...[
+              const SizedBox(height: 16),
+              Text(duel.standing(me),
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700)),
+            ],
             if (over) ...[
               const SizedBox(height: 16),
               Text(_result(name),
@@ -119,18 +129,20 @@ class DuelCard extends StatelessWidget {
                     '$name spins for the next week. If they don\'t, you can from '
                     '${shortDate(duel.anyoneCanSpinFrom!)}.',
                     style: const TextStyle(color: kMuted)),
-            ] else
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TextButton(
-                    style: TextButton.styleFrom(foregroundColor: kMuted),
-                    onPressed: onGiveUp,
-                    child: const Text('Give up this week'),
-                  ),
-                ),
+            ] else ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: onLog,
+                icon: const Icon(Icons.fitness_center, size: 20),
+                label: const Text('Log a workout'),
               ),
+              const SizedBox(height: 4),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: kMuted),
+                onPressed: onGiveUp,
+                child: const Text('Give up this week'),
+              ),
+            ],
           ],
           if (myTurn) ...[
             const SizedBox(height: 16),
@@ -185,7 +197,12 @@ class DuelCard extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 19, fontWeight: FontWeight.w900)),
                   Text(goal.describe(duel.target)),
-                  Text(time, style: const TextStyle(color: kMuted)),
+                  Text(goal.whatCounts,
+                      style: const TextStyle(color: kMuted, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(time,
+                      style: const TextStyle(
+                          color: kOrange, fontWeight: FontWeight.w700)),
                 ],
               ),
             ),

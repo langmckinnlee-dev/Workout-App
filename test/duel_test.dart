@@ -137,6 +137,19 @@ void main() {
     expect(invited.isOver(today), isFalse);
   });
 
+  test('says who is ahead and what is needed', () {
+    String standing(double me, double sam) =>
+        duel(WeeklyGoal.legs, scores: {'me': me, 'sam': sam}).standing('me');
+    expect(standing(0, 0), 'Nobody has scored yet. Go first!');
+    expect(standing(12, 9), "You're winning by 3 sets. Keep it up!");
+    expect(standing(7, 5),
+        "You're ahead by 2 sets. You need 3 more sets to reach the goal.");
+    expect(standing(4, 5), 'Sam is ahead by 1 set. You need 6 more sets to take the lead.');
+    expect(standing(11, 14),
+        'Sam is ahead by 3 sets. You need 4 more sets to take the lead.');
+    expect(standing(12, 12), "You're tied. You need 1 more set to take the lead.");
+  });
+
   test('if someone never spins, the other can after three days', () {
     bool turn(int startedAgo) =>
         duel(WeeklyGoal.legs, spinner: 'sam', startedAgo: startedAgo)
@@ -298,6 +311,17 @@ void main() {
       await tester.tap(find.text('Spin'));
       await tester.pumpAndSettle();
       expect(find.byType(GoalWheel), findsOneWidget);
+    });
+
+    testWidgets('explains every goal on the wheel', (tester) async {
+      await open(tester, const ChallengesPage());
+      await tester.tap(find.byTooltip('How challenges work'));
+      await tester.pumpAndSettle();
+      expect(find.text('How challenges work'), findsOneWidget);
+      for (final goal in WeeklyGoal.values) {
+        await tester.scrollUntilVisible(find.text(goal.title), 200,
+            scrollable: find.byType(Scrollable).last);
+      }
     });
 
     testWidgets('giving up asks first, and cannot delete the score',

@@ -5,12 +5,14 @@ import '../data/friends_store.dart';
 import '../models/duel.dart';
 import '../models/shared_workout.dart';
 import '../theme.dart';
+import '../widgets/challenge_guide.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/duel_card.dart';
 import '../widgets/friend_actions.dart';
 import '../widgets/ui.dart';
 import 'friend_page.dart';
 import 'wheel_page.dart';
+import 'workout_page.dart';
 
 /// Friends, and challenges with them. Starts with an explanation, because
 /// nothing is shared until the user turns it on.
@@ -27,6 +29,11 @@ class ChallengesPage extends StatelessWidget {
       listenable: store,
       builder: (context, _) => Scaffold(
         appBar: PageAppBar('Challenges', actions: [
+          IconButton(
+            icon: const Icon(Icons.help_outline),
+            tooltip: 'How challenges work',
+            onPressed: () => showChallengeGuide(context),
+          ),
           if (store.isOn) _menu(context),
         ]),
         body: PageBody(
@@ -197,6 +204,10 @@ class ChallengesPage extends StatelessWidget {
               duel: d,
               me: store.uid,
               onSpin: () => _spin(context, d),
+              onLog: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => WorkoutPage(date: DateTime.now()))),
               onGiveUp: () => _giveUp(context, d),
               onCancel: () =>
                   doWithFriends(context, () => store.cancelDuel(d)),

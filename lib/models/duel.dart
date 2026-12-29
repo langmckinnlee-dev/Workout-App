@@ -46,6 +46,17 @@ enum WeeklyGoal {
     };
   }
 
+  /// The small print, so nobody has to guess why a set didn't count.
+  String get whatCounts => switch (this) {
+        workouts => 'Any day with a finished set or some cardio counts.',
+        legs || back || core || chest || arms =>
+          'Counts sets where it is a main muscle of the exercise.',
+        cardio => 'Pauses don\'t count.',
+        weight => 'Weight times reps, added up over every set.',
+        records => 'Beat your heaviest set in an exercise you did before.',
+        reps => 'Left and right both count.',
+      };
+
   String format(double score) {
     final n = formatNumber(score);
     String count(String thing) => '$n $thing${score == 1 ? '' : 's'}';
@@ -192,6 +203,27 @@ class Duel {
     final best = scoreFor(a) > scoreFor(b) ? a : b;
     return completed(best) ? best : null;
   }
+
+  /// How this week is going for [me], and what to do about it.
+  String standing(String me) {
+    final them = otherThan(me);
+    final mine = scoreFor(me);
+    final theirs = scoreFor(them);
+    final lead = goal!.format((mine - theirs).abs());
+    if (mine == 0 && theirs == 0) return 'Nobody has scored yet. Go first!';
+    if (winner == me) return "You're winning by $lead. Keep it up!";
+    if (mine > theirs) {
+      return "You're ahead by $lead. You need ${_more(target - mine)} to reach "
+          'the goal.';
+    }
+    return '${mine == theirs ? "You're tied" : '${nameOf(them)} is ahead by $lead'}. '
+        'You need ${_more(math.max(target - mine, theirs - mine + 1))} to take '
+        'the lead.';
+  }
+
+  /// "3 more sets"
+  String _more(double score) =>
+      goal!.format(score.ceilToDouble()).replaceFirst(' ', ' more ');
 
   /// Weeks won, with this one if it's over.
   int winsOf(String uid, {required bool withThisWeek}) =>
