@@ -274,7 +274,7 @@ void main() {
     await tapInCard(tester, 'Pull-Up', find.text('Save'));
 
     expect(exercises.single.volume, 1800 + 1025);
-    expect(inCard('Pull-Up', find.text('Bodyweight + 25 lb')), findsOneWidget);
+    expect(inCard('Pull-Up', find.text('BW + 25 lb')), findsOneWidget);
   });
 
   testWidgets('choosing equipment is saved and shows its own best',
@@ -325,7 +325,7 @@ void main() {
         [(null, 40), (90, 35)]);
     expect(timer.isResting, isTrue);
     expect(inCard('Bench', find.text('Rest 1:30')), findsOneWidget);
-    expect(inCard('Bench', find.text('Set 0:40')), findsOneWidget);
+    expect(inCard('Bench', find.text('0:40')), findsOneWidget);
   });
 
   testWidgets('saving an untimed set starts the rest timer', (tester) async {
@@ -354,6 +354,33 @@ void main() {
     await tapInCard(tester, 'Bench', find.text('Start set'));
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
     expect(timer.isTimingSet, isFalse);
+  });
+
+  testWidgets('the card fits on a narrow phone', (tester) async {
+    final exercises = [
+      Exercise('Weighted Single Arm Pull-Up',
+          bodyweight: true,
+          unilateral: true,
+          equipment: Equipment.cableStraightBar)
+        ..sets.add(SetEntry(
+          weight: 22.5,
+          reps: 10,
+          rightWeight: 22.5,
+          rightReps: 10,
+          outcome: SetOutcome.missed,
+          bodyWeight: 180,
+          setSeconds: 75,
+          restSeconds: 150,
+        )),
+    ];
+    await open(tester, exercises);
+    // The test font is about twice as wide as the real one, so this is
+    // stricter than a 320 pixel phone.
+    tester.view.physicalSize = const Size(480, 1600);
+    await tapInCard(tester, 'Weighted Single Arm Pull-Up',
+        find.text('Start set'));
+    // Any overflow would have failed the test by now.
+    expect(find.text('Finish set'), findsOneWidget);
   });
 
   testWidgets('a unilateral set saves both sides', (tester) async {

@@ -223,7 +223,13 @@ class _ExerciseCardState extends State<ExerciseCard> {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 6),
-            Text(value.label, style: TextStyle(color: color, fontSize: 13)),
+            Flexible(
+              child: Text(
+                value.label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: color, fontSize: 13),
+              ),
+            ),
             Icon(Icons.arrow_drop_down, size: 18, color: color),
           ],
         ),
@@ -303,7 +309,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               width: 52,
               child: Text(side, style: const TextStyle(color: Colors.white70)),
             ),
-          box(weight, exercise.bodyweight ? '+ lb (optional)' : 'lb', true),
+          box(weight, exercise.bodyweight ? '+ lb' : 'lb', true),
           const SizedBox(width: 12),
           box(reps, 'reps', false),
         ],
@@ -316,11 +322,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
         style: const TextStyle(color: Colors.white54, fontSize: 13),
       );
 
-  /// "135 lb", or for bodyweight exercises "Bodyweight + 25 lb".
+  /// "135 lb", or for bodyweight exercises "BW + 25 lb".
   String _loadText(double weight) {
     final lb = '${formatWeight(weight)} lb';
     if (!exercise.bodyweight) return lb;
-    return weight == 0 ? 'Bodyweight' : 'Bodyweight + $lb';
+    return weight == 0 ? 'BW' : 'BW + $lb';
   }
 
   /// One line of a set: side name (if any), weight, reps.
@@ -386,7 +392,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
               ],
             ),
           ),
-          if (s.setSeconds != null) _timeText('Set', s.setSeconds!),
+          if (s.setSeconds != null) ...[
+            const Icon(Icons.timer_outlined, size: 14, color: Colors.white54),
+            const SizedBox(width: 4),
+            Text(
+              formatSeconds(s.setSeconds!),
+              style: const TextStyle(color: Colors.white54, fontSize: 13),
+            ),
+          ],
           IconButton(
             icon: const Icon(Icons.close, size: 18),
             tooltip: 'Delete set',
@@ -485,24 +498,32 @@ class _ExerciseCardState extends State<ExerciseCard> {
             const Divider(height: 24),
             Row(
               children: [
-                const Expanded(
-                  child: Text('Equipment',
-                      style: TextStyle(color: Colors.white70)),
-                ),
-                DropdownButton<Equipment?>(
-                  value: exercise.equipment,
-                  underline: const SizedBox(),
-                  dropdownColor: const Color(0xFF222222),
-                  style: const TextStyle(color: kGreen, fontSize: 14),
-                  items: [
-                    const DropdownMenuItem(child: Text('Not set')),
-                    for (final e in Equipment.values)
-                      DropdownMenuItem(value: e, child: Text(e.label)),
-                  ],
-                  onChanged: (e) {
-                    setState(() => exercise.equipment = e);
-                    widget.onChanged?.call();
-                  },
+                const Text('Equipment',
+                    style: TextStyle(color: Colors.white70)),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: DropdownButton<Equipment?>(
+                    value: exercise.equipment,
+                    isExpanded: true,
+                    underline: const SizedBox(),
+                    dropdownColor: const Color(0xFF222222),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(color: kGreen),
+                    items: [
+                      for (final e in [null, ...Equipment.values])
+                        DropdownMenuItem(
+                          value: e,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Text(e?.label ?? 'Not set'),
+                        ),
+                    ],
+                    onChanged: (e) {
+                      setState(() => exercise.equipment = e);
+                      widget.onChanged?.call();
+                    },
+                  ),
                 ),
               ],
             ),
