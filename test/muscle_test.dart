@@ -67,6 +67,22 @@ void main() {
           closeTo(normal * kFailureBonus, 1e-9));
     });
 
+    test('logging weighted pull-ups does not wipe out bodyweight ones', () {
+      double back(double added, double? bodyWeight) {
+        Exercise pullUp(double w) => Exercise('Pull-Up',
+            primary: [MuscleGroup.back])
+          ..sets.add(SetEntry(weight: w, reps: 10, bodyWeight: bodyWeight));
+        final stats = computeMuscleStats([pullUp(0)],
+            history: [pullUp(0), pullUp(added)]);
+        return stats.scores[MuscleGroup.back]!;
+      }
+
+      // Without a known body weight there's nothing to compare.
+      expect(back(45, null), back(0, null));
+      // With one, 180 lb is a bit easier than 225 lb.
+      expect(back(45, 180) / back(0, 180), closeTo(0.75, 1e-9));
+    });
+
     test('a failed attempt is not a set or a new best', () {
       final attempt = _chestLift([(300, 0)], outcome: SetOutcome.missed);
       final alone = computeMuscleStats([attempt]);

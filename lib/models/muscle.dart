@@ -70,7 +70,7 @@ const double kFullRedScore = 10.0;
 /// A very light set still counts for this much of a hard set.
 const double kMinEffort = 0.2;
 
-/// Bodyweight exercises (no weight logged) count as this much of a hard set.
+/// Sets with no known weight at all count as this much of a hard set.
 const double kBodyweightEffort = 0.8;
 
 /// Going to failure (or missing a rep) multiplies the set's workload by this.
@@ -131,29 +131,35 @@ double _secondaryShare(MuscleGroup m) {
   }
 }
 
-String _key(String name) => name.trim().toLowerCase();
+/// Sets are only compared with others that share this key. Sets that include
+/// your body weight are kept apart from ones that only list the added weight.
+typedef _LiftKey = (String name, bool withBodyWeight);
+
+_LiftKey _key(Exercise e, SetEntry s) =>
+    (e.name.trim().toLowerCase(), s.bodyWeight != null);
 
 /// Estimated one-rep max for a set (Epley formula). 0 if no weight was used.
-double _e1rm(SetEntry s) =>
-    (s.weight <= 0 || s.reps <= 0) ? 0 : s.weight * (1 + s.reps / 30);
+double _e1rm(SetEntry s) => (s.totalLoad <= 0 || s.reps <= 0)
+    ? 0
+    : s.totalLoad * (1 + s.reps / 30);
 
 /// Your best estimated max for each exercise (by name) across [history].
 /// Absurd outliers (like a typo of 1000 lb) are ignored so they can't make
 /// every normal set look light.
-Map<String, double> _referenceMaxes(Iterable<Exercise> history) {
-  final byName = <String, List<double>>{};
+Map<_LiftKey, double> _referenceMaxes(Iterable<Exercise> history) {
+  final byLift = <_LiftKey, List<double>>{};
   for (final e in history) {
     for (final s in e.sets) {
       final v = _e1rm(s);
-      if (v > 0) (byName[_key(e.name)] ??= []).add(v);
+      if (v > 0) (byLift[_key(e, s)] ??= []).add(v);
     }
   }
-  final refs = <String, double>{};
-  byName.forEach((name, values) {
+  final refs = <_LiftKey, double>{};
+  byLift.forEach((lift, values) {
     values.sort();
     final median = values[values.length ~/ 2];
     final cap = values.length >= 3 ? median * 1.6 : double.infinity;
-    refs[name] = values.where((v) => v <= cap).last;
+    refs[lift] = values.where((v) => v <= cap).last;
   });
   return refs;
 }
@@ -161,10 +167,9 @@ Map<String, double> _referenceMaxes(Iterable<Exercise> history) {
 /// How heavy one set was, 0.2 .. 1.0, compared to your best on that exercise.
 /// At or above ~90% of your best = full credit, ~50% or lower = minimum.
 double _loadEffort(SetEntry s, double? reference) {
-  if (reference == null) return kBodyweightEffort; // no weighted history
-  final v = _e1rm(s);
-  if (v <= 0) return kMinEffort;
-  final r = v / reference;
+  // Nothing to compare, e.g. a plank or a pull-up without your body weight.
+  if (reference == null || s.totalLoad <= 0) return kBodyweightEffort;
+  final r = _e1rm(s) / reference;
   return ((r - 0.5) / 0.4).clamp(kMinEffort, 1.0).toDouble();
 }
 
@@ -272,11 +277,11 @@ MuscleStats computeMuscleStats(
     // your best, times a rep-range factor, plus a bonus for going to failure.
     // Then the whole exercise is scaled by its intensity rating and whether
     // it's a compound lift.
-    final ref = refs[_key(e.name)];
     var workload = 0.0;
     for (final s in sets) {
       final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
-      workload += _loadEffort(s, ref) * _repFactor(s.reps) * bonus;
+      workload +=
+          _loadEffort(s, refs[_key(e, s)]) * _repFactor(s.reps) * bonus;
     }
     workload *= _exerciseMultiplier(e);
     if (_isCompound(e, target)) workload *= kCompoundBonus;

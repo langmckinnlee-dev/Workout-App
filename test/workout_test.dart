@@ -19,6 +19,19 @@ void main() {
     });
   });
 
+  group('bodyweight volume', () {
+    test('includes your body weight and anything added', () {
+      expect(SetEntry(weight: 0, reps: 10, bodyWeight: 180).volume, 1800);
+      expect(SetEntry(weight: 25, reps: 10, bodyWeight: 180).volume, 2050);
+    });
+
+    test('counts your body weight on each side of a unilateral set', () {
+      final s = SetEntry(
+          weight: 0, reps: 5, rightWeight: 10, rightReps: 4, bodyWeight: 100);
+      expect(s.volume, 500 + 440);
+    });
+  });
+
   group('saving and loading', () {
     test('an exercise comes back the same', () {
       final original = Exercise(
@@ -27,6 +40,7 @@ void main() {
         secondary: [MuscleGroup.glutes],
         intensity: 6,
         unilateral: true,
+        bodyweight: true,
       )..sets.addAll([
           SetEntry(
             weight: 40,
@@ -34,6 +48,7 @@ void main() {
             rightWeight: 37.5,
             rightReps: 9,
             outcome: SetOutcome.toFailure,
+            bodyWeight: 180.5,
           ),
           SetEntry(weight: 60, reps: 0, outcome: SetOutcome.missed),
         ]);
@@ -44,6 +59,8 @@ void main() {
       expect(loaded.primary, [MuscleGroup.quads]);
       expect(loaded.secondary, [MuscleGroup.glutes]);
       expect(loaded.sets.first.rightWeight, 37.5);
+      expect(loaded.bodyweight, isTrue);
+      expect(loaded.sets.first.bodyWeight, 180.5);
       expect(loaded.sets.first.outcome, SetOutcome.toFailure);
       expect(loaded.sets.last.outcome, SetOutcome.missed);
       expect(loaded.toMap(), original.toMap());

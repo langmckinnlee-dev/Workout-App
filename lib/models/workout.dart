@@ -27,6 +27,7 @@ class SetEntry {
     this.rightWeight,
     this.rightReps,
     this.outcome = SetOutcome.completed,
+    this.bodyWeight,
   });
 
   final double weight;
@@ -35,20 +36,22 @@ class SetEntry {
   final int? rightReps;
   SetOutcome outcome;
 
+  /// What you weighed when you did this set, if it was a bodyweight exercise.
+  /// [weight] is then only the weight added on top.
+  final double? bodyWeight;
+
+  /// Everything lifted per rep (on the left side if unilateral).
+  double get totalLoad => weight + (bodyWeight ?? 0);
+
   bool get isUnilateral => rightWeight != null && rightReps != null;
 
   /// False for an attempt where not even one rep was finished.
   bool get hasReps => reps > 0 || (rightReps ?? 0) > 0;
 
-  /// Weight x reps, with both sides added together if unilateral.
+  /// Load x reps, with both sides added together if unilateral.
   double get volume =>
-      weight * reps + (rightWeight ?? 0) * (rightReps ?? 0);
-
-  /// Text for showing a logged set.
-  String get label => isUnilateral
-      ? 'L: ${formatWeight(weight)} x $reps   '
-          'R: ${formatWeight(rightWeight!)} x $rightReps'
-      : '${formatWeight(weight)} x $reps';
+      totalLoad * reps +
+      ((rightWeight ?? 0) + (bodyWeight ?? 0)) * (rightReps ?? 0);
 
   Map<String, dynamic> toMap() => {
         'weight': weight,
@@ -56,6 +59,7 @@ class SetEntry {
         if (isUnilateral) 'rightWeight': rightWeight,
         if (isUnilateral) 'rightReps': rightReps,
         if (outcome != SetOutcome.completed) 'outcome': outcome.name,
+        if (bodyWeight != null) 'bodyWeight': bodyWeight,
       };
 
   /// [fallback] is used when the set has no outcome of its own.
@@ -69,6 +73,7 @@ class SetEntry {
         rightWeight: (m['rightWeight'] as num?)?.toDouble(),
         rightReps: (m['rightReps'] as num?)?.toInt(),
         outcome: SetOutcome.values.asNameMap()[m['outcome']] ?? fallback,
+        bodyWeight: (m['bodyWeight'] as num?)?.toDouble(),
       );
 }
 
@@ -81,6 +86,7 @@ class Exercise {
     this.secondary = const [],
     this.intensity = 8,
     this.unilateral = false,
+    this.bodyweight = false,
   }) : id = id ?? _newId();
 
   /// Identifies this entry within its day. It stays the same when the day is
@@ -102,9 +108,13 @@ class Exercise {
   /// True if each side is logged separately.
   bool unilateral;
 
+  /// True if you lift your own body, e.g. pull-ups. Sets then only need the
+  /// weight you added, if any.
+  bool bodyweight;
+
   final List<SetEntry> sets = [];
 
-  /// "Volume" = weight x reps, summed over every set (and both sides).
+  /// "Volume" = load x reps, summed over every set (and both sides).
   double get volume => sets.fold<double>(0, (sum, s) => sum + s.volume);
 
   Map<String, dynamic> toMap() => {
@@ -115,6 +125,7 @@ class Exercise {
         'secondary': secondary.map((m) => m.name).toList(),
         'intensity': intensity,
         'unilateral': unilateral,
+        'bodyweight': bodyweight,
       };
 
   /// [index] is the exercise's position in its day. Workouts saved before
@@ -127,6 +138,7 @@ class Exercise {
       secondary: _parseMuscles(m['secondary']),
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
       unilateral: m['unilateral'] as bool? ?? false,
+      bodyweight: m['bodyweight'] as bool? ?? false,
     );
     // Older workouts marked the whole exercise as taken to failure.
     final fallback = m['toFailure'] == true

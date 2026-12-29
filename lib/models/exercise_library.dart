@@ -17,9 +17,16 @@ class PresetExercise {
   final List<MuscleGroup> primary;
   final List<MuscleGroup> secondary;
 
-  Exercise toExercise() =>
-      Exercise(name, primary: primary, secondary: secondary);
+  Exercise toExercise() => Exercise(
+        name,
+        primary: primary,
+        secondary: secondary,
+        bodyweight: _bodyweightNames.contains(name),
+      );
 }
+
+/// Exercises that lift your whole body, so they start with "Bodyweight" on.
+const _bodyweightNames = {'Push-Up', 'Chest Dip', 'Pull-Up', 'Chin-Up'};
 
 /// To add your own preset, copy a line, change the name and muscles.
 /// Keep presets of the same category together (the picker groups by category).

@@ -38,6 +38,7 @@ class _TestPageState extends State<_TestPage> {
               key: ValueKey(e.id),
               exercise: e,
               drafts: widget.drafts.of(_day, e),
+              bodyWeight: 180,
               onDeleteSet: (index) {
                 e.sets.removeAt(index);
                 _save();
@@ -249,6 +250,18 @@ void main() {
 
     expect(exercises.single.sets.map((s) => s.outcome),
         [SetOutcome.completed, SetOutcome.toFailure]);
+  });
+
+  testWidgets('a bodyweight set only needs reps', (tester) async {
+    final exercises = [Exercise('Pull-Up', bodyweight: true)];
+    await open(tester, exercises);
+    await typeSet(tester, 'Pull-Up', ['', '10']);
+    await tapInCard(tester, 'Pull-Up', find.text('Save'));
+    await typeSet(tester, 'Pull-Up', ['25', '5']);
+    await tapInCard(tester, 'Pull-Up', find.text('Save'));
+
+    expect(exercises.single.volume, 1800 + 1025);
+    expect(inCard('Pull-Up', find.text('Bodyweight + 25 lb')), findsOneWidget);
   });
 
   testWidgets('a unilateral set saves both sides', (tester) async {

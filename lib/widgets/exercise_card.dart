@@ -12,6 +12,7 @@ class ExerciseCard extends StatefulWidget {
     required this.drafts,
     required this.onDeleteSet,
     required this.onDeleteExercise,
+    this.bodyWeight,
     this.onChanged,
   });
 
@@ -20,6 +21,9 @@ class ExerciseCard extends StatefulWidget {
   /// Blank sets that have been added but not saved yet. The card adds to and
   /// removes from this list, but the page owns it.
   final List<SetDraft> drafts;
+
+  /// What the user weighs, saved with each bodyweight set. Null if not set.
+  final double? bodyWeight;
 
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
@@ -90,7 +94,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
       // Null means the box isn't filled in properly.
       double? weightIn(TextEditingController c) {
-        final w = double.tryParse(c.text.trim());
+        final text = c.text.trim();
+        if (exercise.bodyweight && text.isEmpty) return 0; // nothing added
+        final w = double.tryParse(text);
         return w == null || w < 0 ? null : w;
       }
 
@@ -125,6 +131,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
         rightWeight: rw,
         rightReps: rr,
         outcome: d.outcome,
+        bodyWeight: exercise.bodyweight ? widget.bodyWeight : null,
       ));
     }
     if (sets.isEmpty) return;
@@ -250,7 +257,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               width: 52,
               child: Text(side, style: const TextStyle(color: Colors.white70)),
             ),
-          box(weight, 'lb', true),
+          box(weight, exercise.bodyweight ? '+ lb (optional)' : 'lb', true),
           const SizedBox(width: 12),
           box(reps, 'reps', false),
         ],
@@ -265,6 +272,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
       fontSize: 15,
       fontWeight: FontWeight.w600,
     );
+    final lb = '${formatWeight(weight)} lb';
+    final load = !exercise.bodyweight
+        ? lb
+        : (weight == 0 ? 'Bodyweight' : 'Bodyweight + $lb');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -274,7 +285,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               width: 52,
               child: Text(side, style: const TextStyle(color: Colors.white70)),
             ),
-          Expanded(child: Text('${formatWeight(weight)} lb', style: value)),
+          Expanded(child: Text(load, style: value)),
           Expanded(child: Text('$reps reps', style: value)),
         ],
       ),
@@ -404,6 +415,29 @@ class _ExerciseCardState extends State<ExerciseCard> {
               label: '${exercise.intensity}',
               onChanged: (v) => setState(() => exercise.intensity = v.round()),
               onChangeEnd: (_) => widget.onChanged?.call(),
+            ),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: kBlue,
+              checkColor: Colors.black,
+              title: const Text('Bodyweight'),
+              subtitle: Text(
+                widget.bodyWeight == null
+                    ? 'Set your body weight in Settings to count it in volume'
+                    : 'Counts your ${formatWeight(widget.bodyWeight!)} lb, '
+                        'plus any weight you add',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              value: exercise.bodyweight,
+              // Locked once a set is logged, so the two styles don't mix.
+              onChanged: exercise.sets.isEmpty
+                  ? (v) {
+                      setState(() => exercise.bodyweight = v ?? false);
+                      widget.onChanged?.call();
+                    }
+                  : null,
             ),
             CheckboxListTile(
               dense: true,

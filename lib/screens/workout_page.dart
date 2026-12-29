@@ -85,6 +85,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             key: ValueKey(e.id),
                             exercise: e,
                             drafts: _store.drafts.of(widget.date, e),
+                            bodyWeight: _store.bodyWeight,
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);

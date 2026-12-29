@@ -12,7 +12,7 @@ import 'set_drafts.dart';
 /// Holds the signed-in user's data and keeps it in sync with Firestore.
 ///
 /// Firestore layout (everything lives under the user's own id):
-///   users/{uid}                  -> { waterGoal: 8 }
+///   users/{uid}                  -> { waterGoal: 8, bodyWeight: 180 }
 ///   users/{uid}/days/{yyyy-MM-dd} -> { exercises: [...], water: 3 }
 ///
 /// When the signed-in user changes (log in, log off, switch account) the old
@@ -41,6 +41,9 @@ class AppStore extends ChangeNotifier {
   /// Daily water goal in glasses (changed on the Settings page).
   int waterGoal = 8;
 
+  /// The user's body weight in lb (Settings page), or null if not set.
+  double? bodyWeight;
+
     /// Lowercased names of "Your exercises" the user removed from the picker.
   final Set<String> hiddenExercises = {};
 
@@ -60,6 +63,7 @@ class AppStore extends ChangeNotifier {
     _water.clear();
     drafts.clear();
     waterGoal = 8;
+    bodyWeight = null;
     hiddenExercises.clear();
     exerciseEdits.clear();
     loaded = false;
@@ -73,6 +77,7 @@ class AppStore extends ChangeNotifier {
     _profileSub = userDoc.snapshots().listen((snap) {
       final data = snap.data();
       waterGoal = (data?['waterGoal'] as num?)?.toInt() ?? 8;
+      bodyWeight = (data?['bodyWeight'] as num?)?.toDouble();
 
       hiddenExercises
         ..clear()
@@ -174,6 +179,17 @@ class AppStore extends ChangeNotifier {
         .doc(uid)
         .set({'waterGoal': goal}, SetOptions(merge: true));
   }
+
+  /// Used for bodyweight sets saved from now on. Null clears it.
+  void setBodyWeight(double? weight) {
+    bodyWeight = weight;
+    notifyListeners();
+    _userDoc?.set(
+      {'bodyWeight': weight ?? FieldValue.delete()},
+      SetOptions(merge: true),
+    );
+  }
+
     // ---- your custom exercises (picker only; past workouts are untouched) ----
 
   DocumentReference<Map<String, dynamic>>? get _userDoc =>
