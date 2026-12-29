@@ -37,12 +37,12 @@ const kHeat = ColorRamp([
   (1.00, Color(0xFFE5302B)),
 ]);
 
-/// How rested a muscle is: orange is tired, teal is ready.
+/// How rested a muscle is: red is tired, green is ready.
 const kRest = ColorRamp([
-  (0.00, Color(0xFFFF8A4C)),
-  (0.50, Color(0xFFA9815F)),
-  (0.80, Color(0xFF3E8C84)),
-  (1.00, Color(0xFF23766F)),
+  (0.00, Color(0xFFE5302B)),
+  (0.45, Color(0xFFFFB02E)),
+  (0.80, Color(0xFF6FDB5A)),
+  (1.00, Color(0xFF2EE06F)),
 ]);
 
 /// The front and back of the body, with each muscle in the color from
