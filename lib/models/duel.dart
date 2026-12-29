@@ -58,7 +58,7 @@ enum WeeklyGoal {
   String get whatCounts => switch (this) {
         workouts => 'Any day with a finished set or some cardio counts.',
         legs || back || core || chest || arms || shoulders =>
-          'Counts sets where it is a main muscle of the exercise.',
+          'Counts every set of an exercise that mainly works your $name.',
         cardio => 'Pauses don\'t count.',
         weight => 'Weight times reps, added up over every set.',
         records => 'Beat your heaviest set in an exercise you did before.',

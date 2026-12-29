@@ -4,7 +4,7 @@ import 'workout.dart';
 const kSharedDays = 30;
 
 /// The part of a day that friends can see, or null if nothing was finished.
-/// Leaves out body weight, water and how hard it felt.
+/// Leaves out body weight, water, notes and how hard it felt.
 Map<String, dynamic>? sharedDay(List<Exercise> exercises) {
   final done = [
     for (final e in exercises)
@@ -12,6 +12,7 @@ Map<String, dynamic>? sharedDay(List<Exercise> exercises) {
         e.toMap()
           ..remove('id')
           ..remove('intensity')
+          ..remove('note')
           ..['sets'] = [
             for (final s in e.sets) s.toMap()..remove('bodyWeight'),
           ],

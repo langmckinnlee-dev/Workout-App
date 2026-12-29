@@ -126,6 +126,7 @@ class Exercise {
     this.equipment,
     this.customEquipment,
     this.distanceUnit,
+    this.note,
   }) : id = id ?? _newId();
 
   /// Identifies this entry within its day. It stays the same when the day is
@@ -165,6 +166,9 @@ class Exercise {
 
   /// The unit chosen for the distance, or null for the usual one.
   DistanceUnit? distanceUnit;
+
+  /// Something to remember, e.g. "Seat on 4". Only the user sees it.
+  String? note;
 
   /// What to show for the equipment, or null if none was chosen.
   String? get equipmentName => equipment == Equipment.other
@@ -210,6 +214,7 @@ class Exercise {
         if (equipment != null) 'equipment': equipment!.name,
         if (customEquipment != null) 'customEquipment': customEquipment,
         if (distanceUnit != null) 'distanceUnit': distanceUnit!.name,
+        'note': ?note,
       };
 
   /// [index] is the exercise's position in its day. Workouts saved before
@@ -229,6 +234,7 @@ class Exercise {
       equipment: Equipment.values.asNameMap()[m['equipment']],
       customEquipment: m['customEquipment'] as String?,
       distanceUnit: DistanceUnit.values.asNameMap()[m['distanceUnit']],
+      note: m['note'] as String?,
     );
     // Older workouts marked the whole exercise as taken to failure.
     final fallback = m['toFailure'] == true

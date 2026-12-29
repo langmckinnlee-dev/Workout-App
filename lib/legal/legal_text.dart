@@ -60,7 +60,7 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
       '- From your Google account when you sign in: your name, email address, '
           'the address of your profile picture, and an ID.',
       '- What you log: exercises, sets, weights, reps, times, distances, how '
-          'hard it felt, and glasses of water.',
+          'hard it felt, your notes, and glasses of water.',
       '- Your body weight, only if you enter it.',
       '- Your settings, routines and custom exercises, and when you agreed to '
           'this policy.',
@@ -90,8 +90,8 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
       '- Friends you accept can see the name you chose and your workouts from '
           'the last 30 days: exercises, equipment, sets, weights, reps, times '
           'and distances.',
-      '- They cannot see your body weight, water, how hard it felt, email '
-          'address or older workouts.',
+      '- They cannot see your body weight, water, notes, how hard it felt, '
+          'email address or older workouts.',
       '- A friend you have a challenge with can see your score in it. The '
           'number of weeks each of you won is kept until one of you removes '
           'the other.',

@@ -29,6 +29,7 @@ Future<bool> addExerciseTo(BuildContext context, DateTime date) async {
     exercise.equipment = last.equipment;
     exercise.customEquipment = last.customEquipment;
     exercise.distanceUnit = last.distanceUnit;
+    exercise.note = last.note;
     exercise.bodyweight = exercise.bodyweight || last.bodyweight;
     exercise.unilateral = exercise.unilateral || last.unilateral;
   }

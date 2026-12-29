@@ -586,6 +586,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(),
+            if (exercise.note != null) _note(),
             if (widget.best != null || widget.last != null) _history(),
             const SizedBox(height: 4),
             if (exercise.isTimed)
@@ -617,6 +618,63 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ),
       ),
     );
+  }
+
+  Widget _note() => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: _editNote,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.sticky_note_2, color: kOrange, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(exercise.note!,
+                    style: const TextStyle(fontSize: 15, height: 1.35)),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Future<void> _editNote() async {
+    var text = exercise.note ?? '';
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Note'),
+        scrollable: true,
+        content: TextFormField(
+          initialValue: text,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'Seat on 4, elbows in...',
+            helperText: 'Comes back the next time you do this exercise.',
+            helperMaxLines: 3,
+          ),
+          onChanged: (v) => text = v,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (typed == null || !mounted) return;
+    setState(() => exercise.note = typed.isEmpty ? null : typed);
+    widget.onChanged?.call();
   }
 
   /// The best and the last time, which open the progress chart.
@@ -707,6 +765,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
             ],
           ),
         ),
+        if (exercise.note == null)
+          IconButton(
+            icon: const Icon(Icons.note_add_outlined, color: kMuted),
+            tooltip: 'Add note',
+            onPressed: _editNote,
+          ),
         IconButton(
           icon: const Icon(Icons.delete_outline, color: kMuted),
           tooltip: 'Remove exercise',

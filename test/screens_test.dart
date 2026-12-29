@@ -165,6 +165,27 @@ void main() {
     expect(store.routines, isEmpty);
   });
 
+  testWidgets('a note comes back the next time', (tester) async {
+    logBench();
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.byTooltip('Add note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Seat on 4 ');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seat on 4'), findsOneWidget);
+    final saved = store.exercisesFor(today).single;
+    expect(Exercise.fromMap(saved.toMap()).note, 'Seat on 4');
+    expect(again(saved).note, 'Seat on 4');
+
+    await tester.tap(find.text('Seat on 4'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved.note, isNull);
+  });
+
   testWidgets('the plus button waits until the workouts have loaded',
       (tester) async {
     await open(tester, const HomeShell());

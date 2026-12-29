@@ -188,15 +188,16 @@ void main() {
     expect(goalAt(0), WeeklyGoal.values.first);
   });
 
-  test('friends never get body weight, water or effort', () {
+  test('friends never get body weight, water, notes or effort', () {
     final shared = sharedDay([
-      Exercise('Pull-Up', bodyweight: true, intensity: 9)
+      Exercise('Pull-Up', bodyweight: true, intensity: 9, note: 'Sore elbow')
         ..sets.add(SetEntry(weight: 25, reps: 5, bodyWeight: 180)),
       Exercise('Squat'), // nothing done yet
     ])!;
     expect('$shared', isNot(contains('180')));
     expect('$shared', isNot(contains('bodyWeight')));
     expect('$shared', isNot(contains('intensity')));
+    expect('$shared', isNot(contains('elbow')));
     final read = readSharedDay(shared);
     expect(read.single.name, 'Pull-Up');
     expect(read.single.sets.single.reps, 5);

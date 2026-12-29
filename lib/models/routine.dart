@@ -13,6 +13,7 @@ Exercise again(Exercise e) => Exercise(
       equipment: e.equipment,
       customEquipment: e.customEquipment,
       distanceUnit: e.distanceUnit,
+      note: e.note,
     );
 
 String _key(Exercise e) => e.name.trim().toLowerCase();

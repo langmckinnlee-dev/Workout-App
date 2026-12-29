@@ -504,7 +504,7 @@ class _TurnOnState extends State<_TurnOn> {
                     Icons.visibility_off,
                     kRed,
                     "They can't see",
-                    'Your body weight, water, email address or older '
+                    'Your body weight, water, notes, email address or older '
                         'workouts.'),
                 const SizedBox(height: 18),
                 _fact(
