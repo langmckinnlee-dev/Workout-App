@@ -6,6 +6,7 @@ import 'package:flutter_application_1/models/shared_workout.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/challenges_page.dart';
 import 'package:flutter_application_1/screens/friend_page.dart';
+import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/wheel_page.dart';
 import 'package:flutter_application_1/theme.dart';
 import 'package:flutter_application_1/widgets/goal_wheel.dart';
@@ -317,7 +318,21 @@ void main() {
       expect(find.byType(GoalWheel), findsOneWidget);
     });
 
+    testWidgets('home shows how it is going, and opens it', (tester) async {
+      AppStore.instance.loaded = true;
+      store.show(name: 'Alex', code: 'ABCD2345', duels: [
+        duel(WeeklyGoal.legs, scores: {'me': 4, 'sam': 6}),
+      ]);
+      await open(tester, const HomeShell());
+      expect(find.text('Leg Day · 4 days left'), findsOneWidget);
+      await tester.tap(find.textContaining('Sam is ahead by 2 sets.').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Your friend code'), findsOneWidget);
+      expect(find.text('Give up this week'), findsOneWidget);
+    });
+
     testWidgets('explains every goal on the wheel', (tester) async {
+      store.show(name: 'Alex', code: 'ABCD2345');
       await open(tester, const ChallengesPage());
       await tester.tap(find.byTooltip('How challenges work'));
       await tester.pumpAndSettle();

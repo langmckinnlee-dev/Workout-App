@@ -24,6 +24,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   static const _water = 2;
+  static const _challenges = 3;
   static const _settings = 4; // not in the bar
 
   /// Where the plus button is in the bar. It isn't a tab.
@@ -63,6 +64,7 @@ class _HomeShellState extends State<HomeShell> {
               StatsPage(
                 name: widget.name,
                 onOpenWater: () => _open(_water),
+                onOpenChallenges: () => _open(_challenges),
                 onOpenSettings: () => _open(_settings),
               ),
               const CalendarPage(),

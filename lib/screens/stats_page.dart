@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../data/friends_store.dart';
+import '../models/duel.dart';
 import '../models/fun_fact.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/goal_wheel.dart';
 import '../widgets/muscle_panel.dart';
 import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
@@ -12,11 +15,16 @@ import 'workout_page.dart';
 /// The Home tab.
 class StatsPage extends StatefulWidget {
   const StatsPage(
-      {super.key, this.name, this.onOpenWater, this.onOpenSettings});
+      {super.key,
+      this.name,
+      this.onOpenWater,
+      this.onOpenChallenges,
+      this.onOpenSettings});
 
   /// The signed-in user's full name, for the greeting.
   final String? name;
   final VoidCallback? onOpenWater;
+  final VoidCallback? onOpenChallenges;
   final VoidCallback? onOpenSettings;
 
   @override
@@ -51,7 +59,7 @@ class _StatsPageState extends State<StatsPage> {
       ]),
       // ListenableBuilder rebuilds whenever the store calls notifyListeners().
       body: ListenableBuilder(
-        listenable: store,
+        listenable: Listenable.merge([store, FriendsStore.instance]),
         builder: (context, _) {
           if (!store.loaded) {
             return const Center(child: CircularProgressIndicator());
@@ -64,6 +72,10 @@ class _StatsPageState extends State<StatsPage> {
               children: [
                 _hero(store, today),
                 gap,
+                for (final duel in FriendsStore.instance.duels) ...[
+                  _challenge(duel, today),
+                  gap,
+                ],
                 _week(store, today),
                 gap,
                 IntrinsicHeight(
@@ -146,6 +158,48 @@ class _StatsPageState extends State<StatsPage> {
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text(started ? 'Continue workout' : "Start today's workout"),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// How one challenge is going. Tap it to see all of it.
+  Widget _challenge(Duel duel, DateTime now) {
+    final me = FriendsStore.instance.uid;
+    final name = duel.nameOf(duel.otherThan(me));
+    final myTurn = duel.isTurnOf(me, now);
+    final goal = duel.goal;
+    return Panel(
+      outline: myTurn ? kBlue : null,
+      padding: const EdgeInsets.all(14),
+      onTap: widget.onOpenChallenges,
+      child: Row(
+        children: [
+          IconBadge(
+              goal == null || myTurn ? Icons.casino : goalIcon(goal),
+              color: kOrange),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('You vs $name',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                Text(
+                  myTurn
+                      ? 'Your turn to spin the wheel!'
+                      : goal == null || duel.isOver(now)
+                          ? 'Waiting for $name to spin the wheel.'
+                          : duel.standing(me),
+                ),
+                if (goal != null && !duel.isOver(now))
+                  Text('${goal.title} · ${duel.timeText(now)}',
+                      style: const TextStyle(color: kMuted)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: kMuted),
         ],
       ),
     );
