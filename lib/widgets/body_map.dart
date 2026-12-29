@@ -41,8 +41,8 @@ const kHeat = ColorRamp([
 const kRest = ColorRamp([
   (0.00, Color(0xFFE5302B)),
   (0.45, Color(0xFFFFB02E)),
-  (0.80, Color(0xFF6FDB5A)),
-  (1.00, Color(0xFF2EE06F)),
+  (0.80, Color(0xFF5FA653)),
+  (1.00, Color(0xFF2F9E5B)),
 ]);
 
 /// The front and back of the body, with each muscle in the color from
