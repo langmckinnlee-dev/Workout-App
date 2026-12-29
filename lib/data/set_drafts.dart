@@ -9,6 +9,10 @@ class SetDraft {
   final rightWeight = TextEditingController();
   final rightReps = TextEditingController();
 
+  /// True if nothing has been typed in any box.
+  bool get isBlank => [weight, reps, rightWeight, rightReps]
+      .every((c) => c.text.trim().isEmpty);
+
   void dispose() {
     weight.dispose();
     reps.dispose();

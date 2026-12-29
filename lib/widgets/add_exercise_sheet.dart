@@ -7,6 +7,7 @@ import '../models/exercise_library.dart';
 import '../models/muscle.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import 'confirm_dialog.dart';
 
 /// Slides up from the bottom so the user can pick a preset exercise or make a
 /// custom one. Returns the new Exercise, or null if they close it.
@@ -187,24 +188,14 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   Future<void> _delete(PresetExercise p) async {
     final key = _keyOf[p];
     if (key == null) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove exercise?'),
-        content: Text(
-            '"${p.name}" will be removed from your list. Past workouts that used it are not changed.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Remove',
-                  style: TextStyle(color: Colors.redAccent))),
-        ],
-      ),
+    final ok = await confirmDelete(
+      context,
+      title: 'Remove exercise?',
+      message: '"${p.name}" will be removed from your list. '
+          'Past workouts that used it are not changed.',
+      action: 'Remove',
     );
-    if (ok != true) return;
+    if (!ok) return;
     await _store.hideExercise(key);
     if (!mounted) return;
     setState(() => _known = _buildKnown());

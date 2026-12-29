@@ -3,6 +3,7 @@ import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import 'confirm_dialog.dart';
 
 class ExerciseCard extends StatefulWidget {
   const ExerciseCard({
@@ -48,6 +49,34 @@ class _ExerciseCardState extends State<ExerciseCard> {
   void _removeDraft(SetDraft d) {
     setState(() => _drafts.remove(d));
     WidgetsBinding.instance.addPostFrameCallback((_) => d.dispose());
+  }
+
+  Future<void> _deleteSet(int i) async {
+    final ok = await confirmDelete(
+      context,
+      title: 'Delete this set?',
+      message: 'Set ${i + 1} of ${exercise.name} will be deleted.',
+    );
+    if (ok && mounted) widget.onDeleteSet(i);
+  }
+
+  Future<void> _deleteExercise() async {
+    final saved = exercise.sets.length;
+    final unsaved = _drafts.where((d) => !d.isBlank).length;
+    // Nothing would be lost, so there's no need to ask.
+    if (saved + unsaved == 0) return widget.onDeleteExercise();
+
+    String count(int n, String kind) => '$n $kind${n == 1 ? '' : 's'}';
+    final what = [
+      if (saved > 0) count(saved, 'saved set'),
+      if (unsaved > 0) count(unsaved, 'unsaved set'),
+    ].join(' and ');
+    final ok = await confirmDelete(
+      context,
+      title: 'Delete ${exercise.name}?',
+      message: 'This also deletes $what.',
+    );
+    if (ok && mounted) widget.onDeleteExercise();
   }
 
   /// Saves every filled-in set. Untouched blank ones stay on the card.
@@ -228,7 +257,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           IconButton(
             icon: const Icon(Icons.close, size: 18),
             tooltip: 'Delete set',
-            onPressed: () => widget.onDeleteSet(i),
+            onPressed: () => _deleteSet(i),
           ),
         ],
       ),
@@ -262,7 +291,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
                   tooltip: 'Remove exercise',
-                  onPressed: widget.onDeleteExercise,
+                  onPressed: _deleteExercise,
                 ),
               ],
             ),

@@ -125,6 +125,9 @@ void main() {
     await typeSet(tester, 'Squat', ['225', '5']);
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    expect(find.text('This also deletes 1 unsaved set.'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
 
     expect(find.text('135'), findsNothing);
     expect(inCard('Squat', find.text('225')), findsOneWidget);
@@ -157,6 +160,46 @@ void main() {
     expect(exercises[0].sets.single.reps, 8);
     expect(inCard('Bench', find.byType(TextField)), findsNothing);
     expect(inCard('Squat', find.text('225')), findsOneWidget);
+  });
+
+  testWidgets('deleting a set asks first', (tester) async {
+    final exercises = [
+      Exercise('Bench')
+        ..sets.addAll([
+          SetEntry(weight: 135, reps: 8),
+          SetEntry(weight: 145, reps: 6),
+        ]),
+    ];
+    await open(tester, exercises);
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Delete set').first);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(exercises.single.sets, hasLength(2));
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Delete set').first);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(exercises.single.sets.single.weight, 145);
+  });
+
+  testWidgets('deleting an exercise with saved sets asks first',
+      (tester) async {
+    final exercises = [
+      Exercise('Bench')..sets.add(SetEntry(weight: 135, reps: 8)),
+    ];
+    await open(tester, exercises);
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    expect(find.text('This also deletes 1 saved set.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(exercises, hasLength(1));
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(exercises, isEmpty);
   });
 
   testWidgets('a half-filled set is not saved or lost', (tester) async {
