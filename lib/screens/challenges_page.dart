@@ -12,15 +12,17 @@ import '../widgets/friend_actions.dart';
 import '../widgets/ui.dart';
 import 'friend_page.dart';
 import 'wheel_page.dart';
-import 'workout_page.dart';
 
 /// Friends, and challenges with them. Starts with an explanation, because
 /// nothing is shared until the user turns it on.
 class ChallengesPage extends StatelessWidget {
-  const ChallengesPage({super.key, this.name});
+  const ChallengesPage({super.key, this.name, this.onOpenWorkout});
 
   /// The user's full name. The first part is suggested as the name to show.
   final String? name;
+
+  /// Opens today's workout.
+  final VoidCallback? onOpenWorkout;
 
   @override
   Widget build(BuildContext context) {
@@ -204,10 +206,7 @@ class ChallengesPage extends StatelessWidget {
               duel: d,
               me: store.uid,
               onSpin: () => _spin(context, d),
-              onLog: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => WorkoutPage(date: DateTime.now()))),
+              onLog: () => onOpenWorkout?.call(),
               onGiveUp: () => _giveUp(context, d),
               onCancel: () =>
                   doWithFriends(context, () => store.cancelDuel(d)),

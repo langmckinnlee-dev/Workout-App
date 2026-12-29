@@ -14,20 +14,22 @@ import '../widgets/muscle_panel.dart';
 import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
 import 'lifts_page.dart';
-import 'workout_page.dart';
+import 'water_page.dart';
 
 /// The Home tab.
 class StatsPage extends StatefulWidget {
   const StatsPage(
       {super.key,
       this.name,
-      this.onOpenWater,
+      this.onOpenWorkout,
       this.onOpenChallenges,
       this.onOpenSettings});
 
   /// The signed-in user's full name, for the greeting.
   final String? name;
-  final VoidCallback? onOpenWater;
+
+  /// Opens today's workout.
+  final VoidCallback? onOpenWorkout;
   final VoidCallback? onOpenChallenges;
   final VoidCallback? onOpenSettings;
 
@@ -179,10 +181,7 @@ class _StatsPageState extends State<StatsPage> {
               foregroundColor: Colors.black,
               minimumSize: const Size.fromHeight(52),
             ),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => WorkoutPage(date: today)),
-            ),
+            onPressed: widget.onOpenWorkout,
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text(started ? 'Continue workout' : "Start today's workout"),
           ),
@@ -338,7 +337,8 @@ class _StatsPageState extends State<StatsPage> {
   Widget _water(AppStore store, DateTime today) {
     final glasses = store.waterFor(today);
     return Panel(
-      onTap: widget.onOpenWater,
+      onTap: () => Navigator.push(context,
+          MaterialPageRoute<void>(builder: (_) => const WaterPage())),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

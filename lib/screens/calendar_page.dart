@@ -8,7 +8,10 @@ import '../widgets/ui.dart';
 import 'workout_page.dart';
 
 class CalendarPage extends StatefulWidget {
-  const CalendarPage({super.key});
+  const CalendarPage({super.key, required this.onOpenWorkout});
+
+  /// Opens today's workout. Other days open on top of the calendar.
+  final VoidCallback onOpenWorkout;
 
   @override
   State<CalendarPage> createState() => _CalendarPageState();
@@ -34,10 +37,15 @@ class _CalendarPageState extends State<CalendarPage> {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
   }
 
-  void _openDay(DateTime day) => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => WorkoutPage(date: day)),
-      );
+  void _openDay(DateTime day) {
+    if (dayKey(day) == dayKey(DateTime.now())) return widget.onOpenWorkout();
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+          builder: (_) =>
+              WorkoutPage(date: day, onOpenToday: widget.onOpenWorkout)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

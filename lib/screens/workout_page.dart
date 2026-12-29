@@ -42,9 +42,16 @@ Future<bool> addExerciseTo(BuildContext context, DateTime date) async {
 
 /// The workout for one specific day. Pass in the date you want to view.
 class WorkoutPage extends StatefulWidget {
-  const WorkoutPage({super.key, required this.date});
+  const WorkoutPage(
+      {super.key, required this.date, this.inTab = false, this.onOpenToday});
 
   final DateTime date;
+
+  /// On the Workout tab, where the plus button in the bar adds exercises.
+  final bool inTab;
+
+  /// Opens today's workout after this one was repeated.
+  final VoidCallback? onOpenToday;
 
   @override
   State<WorkoutPage> createState() => _WorkoutPageState();
@@ -64,7 +71,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
   @override
   void initState() {
     super.initState();
-    _timed = _isToday;
+    _timed = _isToday || widget.inTab;
   }
 
   void _showProgress(Exercise exercise) {
@@ -147,6 +154,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
   void _repeatToday() {
     final today = DateTime.now();
     _store.addAgain(today, _exercises);
+    if (widget.onOpenToday != null) {
+      Navigator.pop(context);
+      return widget.onOpenToday!();
+    }
     Navigator.pushReplacement(
         context, MaterialPageRoute(builder: (_) => WorkoutPage(date: today)));
   }
@@ -179,7 +190,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     tooltip: 'Save as routine',
                     onPressed: _saveRoutine,
                   ),
-                if (!_isToday && exercises.isNotEmpty)
+                if (!_isToday && !widget.inTab && exercises.isNotEmpty)
                   IconButton(
                     icon: const Icon(Icons.replay),
                     tooltip: 'Do this workout today',
@@ -227,7 +238,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 child: exercises.isEmpty
                     ? _EmptyWorkout(date: widget.date)
                     : ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 88),
+                        // Remembers the position when switching tabs.
+                        key: PageStorageKey(dayId(widget.date)),
+                        padding:
+                            EdgeInsets.only(bottom: widget.inTab ? 16 : 88),
                         itemCount: exercises.length + 1,
                         itemBuilder: (context, i) {
                           if (i == exercises.length) return _finishButton();
@@ -265,11 +279,13 @@ class _WorkoutPageState extends State<WorkoutPage> {
               ),
             ],
           )),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => addExerciseTo(context, widget.date),
-            icon: const Icon(Icons.add),
-            label: const Text('Exercise'),
-          ),
+          floatingActionButton: widget.inTab
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () => addExerciseTo(context, widget.date),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Exercise'),
+                ),
         );
       },
     );

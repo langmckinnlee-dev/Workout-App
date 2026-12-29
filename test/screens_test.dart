@@ -56,6 +56,86 @@ void main() {
     await tester.tap(find.text('Continue workout'));
     await tester.pumpAndSettle();
     expect(find.text('Bench Press'), findsOneWidget);
+    // It's a tab, so the bar stays.
+    expect(find.text('Challenges'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Continue workout'), findsOneWidget);
+  });
+
+  testWidgets('the workout tab keeps unsaved sets and the timer',
+      (tester) async {
+    logBench();
+    await open(tester, const HomeShell());
+    await tester.tap(find.text('Workout'));
+    await tester.pumpAndSettle();
+    expect(find.text("Today's workout"), findsOneWidget);
+    await tester.tap(find.text('Add set'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '222');
+    store.timer.startRest();
+    await tester.pump();
+    expect(find.textContaining('Rest  '), findsOneWidget);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Workout'));
+    await tester.pumpAndSettle();
+    expect(find.text('222'), findsOneWidget);
+    expect(find.textContaining('Rest  '), findsOneWidget);
+    store.drafts.clear();
+  });
+
+  testWidgets('the workout tab waits until the workouts have loaded',
+      (tester) async {
+    store.loaded = false;
+    tester.view.physicalSize = const Size(520, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+        MaterialApp(theme: buildAppTheme(), home: const HomeShell()));
+    await tester.tap(find.text('Workout'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text("Today's workout"), findsOneWidget);
+    expect(find.byType(WorkoutPage), findsNothing);
+  });
+
+  testWidgets('a workout on the tab can go on past midnight', (tester) async {
+    final before = DateTime(today.year, today.month, today.day - 1);
+    addTearDown(() => store.exercisesFor(before).clear());
+    store.exercisesFor(before).add(Exercise('Barbell Row')
+      ..sets.add(SetEntry(weight: 135, reps: 10)));
+    store.timer.startRest();
+    await open(tester, WorkoutPage(date: before, inTab: true));
+    expect(find.textContaining('Rest  '), findsOneWidget);
+    // There is no page to replace on a tab.
+    expect(find.byTooltip('Do this workout today'), findsNothing);
+  });
+
+  testWidgets('the calendar opens today in the tab, and repeats into it',
+      (tester) async {
+    final before = DateTime(today.year, today.month, today.day - 1);
+    addTearDown(() => store.exercisesFor(before).clear());
+    logBench();
+    store.exercisesFor(before).add(kPresetExercises
+        .firstWhere((p) => p.name == 'Barbell Row')
+        .toExercise()
+      ..sets.add(SetEntry(weight: 135, reps: 10)));
+    await open(tester, const HomeShell());
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    if (before.month != today.month) {
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.bySemanticsLabel('${shortDate(before)}, Pull'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Do this workout today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Challenges'), findsOneWidget); // the bar
+    expect(find.text("Today's workout"), findsOneWidget);
+    expect([for (final e in store.exercisesFor(today)) e.name],
+        ['Bench Press', 'Barbell Row']);
   });
 
   testWidgets('every tab opens, and back returns home', (tester) async {
@@ -82,7 +162,7 @@ void main() {
 
   testWidgets('the plus button adds an exercise from any tab', (tester) async {
     await open(tester, const HomeShell());
-    await tester.tap(find.text('Water'));
+    await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
@@ -91,7 +171,7 @@ void main() {
     // Closing it stays on the same tab and adds nothing.
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('Add a glass'), findsOneWidget);
+    expect(find.text('lifted this month'), findsOneWidget);
     expect(store.exercisesFor(today), isEmpty);
 
     // Picking one opens today's workout with it.
@@ -341,6 +421,10 @@ void main() {
     await tester.tap(find.byTooltip('Remove a glass'));
     await tester.pumpAndSettle();
     expect(find.text('Just one more to go!'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('glasses today'), findsOneWidget);
   });
 
   testWidgets('an exercise can be added to an empty workout', (tester) async {
