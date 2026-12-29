@@ -31,6 +31,19 @@ void main() {
       expect(personalBest(history, _bench([])), isNull);
     });
 
+    test('is separate for each custom equipment name', () {
+      Exercise other(String name, List<SetEntry> sets) =>
+          _bench(sets, equipment: Equipment.other)..customEquipment = name;
+      final history = [
+        other('Axle bar', [SetEntry(weight: 150, reps: 5)]),
+        other('Swiss bar', [SetEntry(weight: 170, reps: 5)]),
+      ];
+      expect(personalBest(history, other('axle bar', [])),
+          (weight: 150.0, reps: 5));
+      expect(customEquipment([...history, other('axle bar', [])]),
+          ['axle bar', 'Swiss bar']);
+    });
+
     test('can come from the right side', () {
       final history = [
         _bench([

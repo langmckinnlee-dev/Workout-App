@@ -14,6 +14,9 @@ enum Equipment {
   cableWideBar('Cable: wide bar'),
   cableHandle('Cable: single handle'),
   band('Resistance band'),
+  chainBelt('Chain belt'),
+
+  /// Something the user named themselves, see [Exercise.customEquipment].
   other('Other');
 
   const Equipment(this.label);

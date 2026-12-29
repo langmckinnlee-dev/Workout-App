@@ -104,6 +104,14 @@ void main() {
           SetOutcome.toFailure);
     });
 
+    test('custom equipment keeps its name', () {
+      final e = Exercise('Bench',
+          equipment: Equipment.other, customEquipment: 'Axle bar');
+      expect(Exercise.fromMap(e.toMap()).equipmentName, 'Axle bar');
+      expect(Exercise('Bench', equipment: Equipment.other).equipmentName,
+          'Other');
+    });
+
     test('unknown muscle names are skipped', () {
       final e = Exercise.fromMap({
         'name': 'Bench',

@@ -16,6 +16,7 @@ class ExerciseCard extends StatefulWidget {
     required this.onDeleteExercise,
     this.bodyWeight,
     this.best,
+    this.customEquipment = const [],
     this.timer,
     this.onChanged,
   });
@@ -31,6 +32,9 @@ class ExerciseCard extends StatefulWidget {
 
   /// The heaviest set so far with this equipment, if there is one.
   final ({double weight, int reps})? best;
+
+  /// Equipment names the user has typed before, offered in the menu.
+  final List<String> customEquipment;
 
   /// Times sets and rests. Null hides the timer (for past workouts).
   final WorkoutTimer? timer;
@@ -499,7 +503,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   Widget _header() {
     final best = widget.best;
-    final equipment = exercise.equipment;
+    final equipment = exercise.equipmentName;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -520,7 +524,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               if (best != null)
                 Text(
                   'Personal best'
-                  '${equipment == null ? '' : ' (${equipment.label})'}'
+                  '${equipment == null ? '' : ' ($equipment)'}'
                   ': ${_loadText(best.weight)} × ${best.reps}',
                   style: const TextStyle(color: kMuted, fontSize: 13),
                 ),
@@ -645,31 +649,88 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
+  void _setEquipment(Equipment? equipment, [String? custom]) {
+    setState(() {
+      exercise.equipment = equipment;
+      exercise.customEquipment = custom;
+    });
+    widget.onChanged?.call();
+  }
+
+  /// Asks for the name of equipment that isn't in the list.
+  Future<void> _typeEquipment() async {
+    var text = exercise.customEquipment ?? '';
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final name = text.trim();
+          void done() => Navigator.pop(ctx, name);
+          return AlertDialog(
+            title: const Text('Other equipment'),
+            content: TextFormField(
+              initialValue: text,
+              autofocus: true,
+              maxLength: 30,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onChanged: (v) => setDialogState(() => text = v),
+              onFieldSubmitted: (_) => name.isEmpty ? null : done(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: name.isEmpty ? null : done,
+                child: const Text('Use'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (typed == null || !mounted) return;
+
+    // Typing a name that already exists picks that one.
+    bool same(String other) => other.toLowerCase() == typed.toLowerCase();
+    final builtIn = Equipment.values.where((e) => same(e.label)).firstOrNull;
+    if (builtIn != null) return _setEquipment(builtIn);
+    _setEquipment(Equipment.other,
+        widget.customEquipment.where(same).firstOrNull ?? typed);
+  }
+
   Widget _equipmentChip() {
-    final current = exercise.equipment;
+    final current = exercise.equipmentName;
+    PopupMenuItem<void> item(String? name, VoidCallback onTap,
+            {String? label}) =>
+        PopupMenuItem(
+          onTap: onTap,
+          child: Text(
+            label ?? name!,
+            style: TextStyle(
+                color: name == current ? kBlue : Colors.white,
+                fontWeight: FontWeight.w600),
+          ),
+        );
+
     return PopupMenuButton<void>(
       tooltip: 'Choose equipment',
       itemBuilder: (_) => [
-        for (final e in [null, ...Equipment.values])
-          PopupMenuItem(
-            onTap: () {
-              setState(() => exercise.equipment = e);
-              widget.onChanged?.call();
-            },
-            child: Text(
-              e?.label ?? 'No equipment set',
-              style: TextStyle(
-                  color: e == current ? kBlue : Colors.white,
-                  fontWeight: FontWeight.w600),
-            ),
-          ),
+        item(null, () => _setEquipment(null), label: 'No equipment set'),
+        for (final e in Equipment.values)
+          if (e != Equipment.other) item(e.label, () => _setEquipment(e)),
+        for (final name in widget.customEquipment)
+          item(name, () => _setEquipment(Equipment.other, name)),
+        item(Equipment.other.label, _typeEquipment, label: 'Other...'),
       ],
       child: Chip(
         label: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              child: Text(current?.label ?? 'Equipment',
+              child: Text(current ?? 'Equipment',
                   overflow: TextOverflow.ellipsis),
             ),
             const Icon(Icons.arrow_drop_down, size: 20),

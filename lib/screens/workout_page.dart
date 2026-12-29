@@ -45,6 +45,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       final last = _store.lastLogged(exercise.name);
       if (last != null) {
         exercise.equipment = last.equipment;
+        exercise.customEquipment = last.customEquipment;
         exercise.bodyweight = exercise.bodyweight || last.bodyweight;
       }
       _exercises.add(exercise);
@@ -106,6 +107,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             drafts: _store.drafts.of(widget.date, e),
                             bodyWeight: _store.bodyWeight,
                             best: _store.personalBest(e),
+                            customEquipment: _store.customEquipment,
                             timer: _timed ? _store.timer : null,
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);

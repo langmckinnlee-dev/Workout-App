@@ -43,6 +43,7 @@ class _TestPageState extends State<_TestPage> {
               drafts: widget.drafts.of(_day, e),
               bodyWeight: 180,
               best: personalBest(widget.exercises, e),
+              customEquipment: customEquipment(widget.exercises),
               timer: widget.timer,
               onDeleteSet: (index) {
                 e.sets.removeAt(index);
@@ -381,6 +382,45 @@ void main() {
         find.text('Start set'));
     // Any overflow would have failed the test by now.
     expect(find.text('Finish set'), findsOneWidget);
+  });
+
+  testWidgets('custom equipment can be typed, then picked again',
+      (tester) async {
+    final exercises = [Exercise('Bench'), Exercise('Row')];
+    await open(tester, exercises);
+
+    await tapInCard(tester, 'Bench', find.text('Equipment'));
+    await tester.tap(find.text('Other...'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Name'), '  Axle bar ');
+    await tester.pump();
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(exercises.first.equipment, Equipment.other);
+    expect(inCard('Bench', find.text('Axle bar')), findsOneWidget);
+
+    await tapInCard(tester, 'Row', find.text('Equipment'));
+    await tester.tap(find.text('Axle bar').last);
+    await tester.pumpAndSettle();
+    expect(exercises.last.equipmentName, 'Axle bar');
+  });
+
+  testWidgets('typing the name of listed equipment picks that one',
+      (tester) async {
+    final exercises = [Exercise('Pull-Up')];
+    await open(tester, exercises);
+    await tapInCard(tester, 'Pull-Up', find.text('Equipment'));
+    expect(find.text('Chain belt'), findsOneWidget);
+    await tester.tap(find.text('Other...'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Name'), 'chain belt');
+    await tester.pump();
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(exercises.single.equipment, Equipment.chainBelt);
+    expect(exercises.single.customEquipment, isNull);
   });
 
   testWidgets('a unilateral set saves both sides', (tester) async {

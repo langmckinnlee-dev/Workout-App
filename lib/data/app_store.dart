@@ -145,6 +145,10 @@ class AppStore extends ChangeNotifier {
   ({double weight, int reps})? personalBest(Exercise exercise) =>
       history.personalBest(_workouts.values.expand((day) => day), exercise);
 
+  /// Equipment names you've typed in before.
+  List<String> get customEquipment =>
+      history.customEquipment(_workouts.values.expand((day) => day));
+
   /// The most recent exercise with this name.
   Exercise? lastLogged(String name) => history.lastLogged(_workouts, name);
 

@@ -103,6 +103,7 @@ class Exercise {
     this.unilateral = false,
     this.bodyweight = false,
     this.equipment,
+    this.customEquipment,
   }) : id = id ?? _newId();
 
   /// Identifies this entry within its day. It stays the same when the day is
@@ -131,6 +132,17 @@ class Exercise {
   /// What it was done with, or null if not chosen.
   Equipment? equipment;
 
+  /// The name the user typed, if [equipment] is [Equipment.other].
+  String? customEquipment;
+
+  /// What to show for the equipment, or null if none was chosen.
+  String? get equipmentName => equipment == Equipment.other
+      ? customEquipment ?? equipment!.label
+      : equipment?.label;
+
+  /// For checking whether two exercises used the same equipment.
+  String? get equipmentKey => equipmentName?.toLowerCase();
+
   final List<SetEntry> sets = [];
 
   /// "Volume" = load x reps, summed over every set (and both sides).
@@ -146,6 +158,7 @@ class Exercise {
         'unilateral': unilateral,
         'bodyweight': bodyweight,
         if (equipment != null) 'equipment': equipment!.name,
+        if (customEquipment != null) 'customEquipment': customEquipment,
       };
 
   /// [index] is the exercise's position in its day. Workouts saved before
@@ -160,6 +173,7 @@ class Exercise {
       unilateral: m['unilateral'] as bool? ?? false,
       bodyweight: m['bodyweight'] as bool? ?? false,
       equipment: Equipment.values.asNameMap()[m['equipment']],
+      customEquipment: m['customEquipment'] as String?,
     );
     // Older workouts marked the whole exercise as taken to failure.
     final fallback = m['toFailure'] == true

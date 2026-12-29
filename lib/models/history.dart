@@ -10,7 +10,7 @@ String _name(Exercise e) => e.name.trim().toLowerCase();
   ({double weight, int reps})? best;
   for (final e in history) {
     if (_name(e) != _name(exercise) ||
-        e.equipment != exercise.equipment ||
+        e.equipmentKey != exercise.equipmentKey ||
         e.bodyweight != exercise.bodyweight) {
       continue;
     }
@@ -29,6 +29,16 @@ String _name(Exercise e) => e.name.trim().toLowerCase();
     }
   }
   return best;
+}
+
+/// The equipment names the user typed themselves, A to Z, without repeats.
+List<String> customEquipment(Iterable<Exercise> history) {
+  final names = <String, String>{
+    for (final e in history)
+      if (e.equipment == Equipment.other && e.customEquipment != null)
+        e.equipmentKey!: e.customEquipment!,
+  };
+  return [for (final key in names.keys.toList()..sort()) names[key]!];
 }
 
 /// The most recent exercise called [name], or null if it was never logged.

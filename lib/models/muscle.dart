@@ -134,10 +134,10 @@ double _secondaryShare(MuscleGroup m) {
 /// Sets are only compared with others that share this key. Different equipment
 /// isn't comparable, and sets that include your body weight are kept apart from
 /// ones that only list the added weight.
-typedef _LiftKey = (String name, Equipment? equipment, bool withBodyWeight);
+typedef _LiftKey = (String name, String? equipment, bool withBodyWeight);
 
 _LiftKey _key(Exercise e, SetEntry s) =>
-    (e.name.trim().toLowerCase(), e.equipment, s.bodyWeight != null);
+    (e.name.trim().toLowerCase(), e.equipmentKey, s.bodyWeight != null);
 
 /// Estimated one-rep max for a set (Epley formula). 0 if no weight was used.
 double _e1rm(SetEntry s) => (s.totalLoad <= 0 || s.reps <= 0)
