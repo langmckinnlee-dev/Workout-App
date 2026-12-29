@@ -7,18 +7,16 @@ class ExerciseCard extends StatefulWidget {
   const ExerciseCard({
     super.key,
     required this.exercise,
-    required this.onAddSet,
     required this.onDeleteSet,
     required this.onDeleteExercise,
     this.onChanged,
   });
 
   final Exercise exercise;
-  final VoidCallback onAddSet;
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
 
-  /// Called after a unilateral set is added, or after "unilateral",
+  /// Called after sets are saved, or after "unilateral",
   /// "to failure" or intensity changes, so the page can save.
   final VoidCallback? onChanged;
 

@@ -34,55 +34,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
-  Future<void> _addSet(Exercise exercise) async {
-    var weightText = '';
-    var repsText = '';
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Add set: ${exercise.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Weight (lb)'),
-              onChanged: (value) => weightText = value,
-            ),
-            TextField(
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Reps'),
-              onChanged: (value) => repsText = value,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-    if (confirmed == true) {
-      final weight = double.tryParse(weightText);
-      final reps = int.tryParse(repsText);
-      if (weight != null && reps != null) {
-        exercise.sets.add(SetEntry(weight: weight, reps: reps));
-        _store.saveDay(widget.date);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // Rebuilds automatically whenever the store changes.
@@ -130,7 +81,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           final e = exercises[i];
                           return ExerciseCard(
                             exercise: e,
-                            onAddSet: () => _addSet(e),
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);
