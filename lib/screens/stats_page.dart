@@ -110,6 +110,16 @@ class _StatsPageState extends State<StatsPage> {
                 selected: {_period},
                 onSelectionChanged: (s) => setState(() => _period = s.first),
               ),
+              if (_period == _Period.all)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Average per workout day, so colours show your usual '
+                    "training and don't build up over time.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54),
+                  ),
+                ),
               const SizedBox(height: 16),
               MuscleDiagram(stats: muscleStats),
               const SizedBox(height: 24),
