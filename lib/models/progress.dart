@@ -7,6 +7,7 @@ import 'workout.dart';
 /// What the progress chart can show for an exercise.
 enum ProgressMetric {
   weight('Heaviest'),
+  oneRep('Est. max'),
   reps('Most reps'),
   volume('Total'),
   time('Time'),
@@ -20,6 +21,7 @@ enum ProgressMetric {
   /// exercise's distance unit.
   double valueOf(Exercise exercise, List<SetEntry> sets) => switch (this) {
         weight => heaviest(sets)?.weight ?? 0,
+        oneRep => estimatedMax(sets),
         reps => sets.fold(
             0, (most, s) => math.max(most, math.max(s.reps, s.rightReps ?? 0).toDouble())),
         volume => sets.fold(0, (sum, s) => sum + s.volume),
@@ -31,7 +33,7 @@ enum ProgressMetric {
   /// A value with its unit, e.g. "185 lb".
   String format(Exercise exercise, double value) => switch (this) {
         weight => '${_short(value)} lb',
-        volume => '${formatNumber(value)} lb',
+        oneRep || volume => '${formatNumber(value)} lb',
         reps => '${_short(value)} rep${value == 1 ? '' : 's'}',
         time => '${formatSeconds((value * 60).round())} min',
         distance => '${_short(value)} ${distanceUnitOf(exercise).label}',
@@ -43,6 +45,22 @@ enum ProgressMetric {
 
   static String _short(double value) =>
       formatWeight(double.parse(value.toStringAsFixed(2)));
+}
+
+/// What someone could probably lift once, going by their best set (the Epley
+/// formula). Sets of more than 12 reps say too little about that.
+double estimatedMax(List<SetEntry> sets) {
+  double of(double weight, int reps) => reps < 1 || reps > 12
+      ? 0
+      : reps == 1
+          ? weight
+          : weight * (1 + reps / 30);
+  return sets.fold(
+      0,
+      (most, s) => math.max(
+          most,
+          math.max(of(s.weight, s.reps),
+              of(s.rightWeight ?? 0, s.rightReps ?? 0))));
 }
 
 /// The metrics that say something about [exercise], the best one first.
@@ -58,6 +76,8 @@ List<ProgressMetric> metricsFor(Exercise exercise, List<Session> sessions) {
   final weighted = any(ProgressMetric.weight);
   return [
     if (weighted) ProgressMetric.weight,
+    if (!exercise.bodyweight && any(ProgressMetric.oneRep))
+      ProgressMetric.oneRep,
     if (exercise.bodyweight || !weighted) ProgressMetric.reps,
     if (any(ProgressMetric.volume)) ProgressMetric.volume,
   ];

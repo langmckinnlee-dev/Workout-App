@@ -87,6 +87,11 @@ class _ProgressSheetState extends State<_ProgressSheet> {
                   const TextStyle(fontSize: 38, fontWeight: FontWeight.w900)),
           Text('${_metric.label} $when',
               style: const TextStyle(color: kMuted)),
+          if (_metric == ProgressMetric.oneRep)
+            const Text(
+                'About what you could lift once, going by your best set of 12 '
+                'reps or fewer. Only an estimate.',
+                style: TextStyle(color: kMuted, fontSize: 13)),
           const SizedBox(height: 6),
           _change(),
           const SizedBox(height: 14),

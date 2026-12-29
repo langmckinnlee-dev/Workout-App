@@ -18,7 +18,7 @@ void main() {
         metricsFor(Exercise('Bench'), [
           session(1, [SetEntry(weight: 135, reps: 8)])
         ]),
-        [ProgressMetric.weight, ProgressMetric.volume]);
+        [ProgressMetric.weight, ProgressMetric.oneRep, ProgressMetric.volume]);
     // Nothing added, so the weight would always be 0.
     expect(
         metricsFor(pullUps, [
@@ -32,6 +32,22 @@ void main() {
             .valueOf(run, [SetEntry.time(600, meters: 3218.688)]),
         closeTo(2, 0.001));
     expect(ProgressMetric.time.format(run, 12.5), '12:30 min');
+  });
+
+  test('estimates the most for one rep', () {
+    expect(
+        estimatedMax([
+          SetEntry(weight: 200, reps: 3), // 220
+          SetEntry(weight: 180, reps: 10), // 240
+          SetEntry(weight: 170, reps: 20), // too many reps
+        ]),
+        closeTo(240, 0.01));
+    expect(estimatedMax([SetEntry(weight: 225, reps: 1)]), 225);
+    expect(
+        estimatedMax([
+          SetEntry(weight: 300, reps: 0, outcome: SetOutcome.missed),
+        ]),
+        0);
   });
 
   test('a failed attempt is not the heaviest', () {
