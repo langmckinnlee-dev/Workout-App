@@ -11,9 +11,9 @@ import 'settings_page.dart';
 import 'stats_page.dart';
 import 'workout_page.dart';
 
-/// The signed-in app: four tabs along the bottom, with a plus button in the
-/// middle that adds an exercise to today's workout. Settings and water open from
-/// Home.
+/// The signed-in app: four tabs along the bottom, which can also be swiped
+/// between, with a plus button in the middle that adds an exercise to today's
+/// workout. Settings and water open from Home.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.name, this.email});
 
@@ -27,12 +27,13 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   static const _workout = 2;
   static const _challenges = 3;
-  static const _settings = 4; // not in the bar
+  static const _settings = 4; // not in the bar, and can't be swiped to
 
   /// Where the plus button is in the bar. It isn't a tab.
   static const _plus = 2;
 
   int _tab = 0;
+  final _pages = PageController();
 
   /// The day on the Workout tab.
   DateTime _day = dayKey(DateTime.now());
@@ -49,6 +50,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -61,10 +63,15 @@ class _HomeShellState extends State<HomeShell> {
     if (!busy) _day = dayKey(DateTime.now());
   }
 
-  void _open(int tab) => setState(() {
+  void _show(int tab) => setState(() {
         if (tab == _workout) _updateDay();
         _tab = tab;
       });
+
+  void _open(int tab) {
+    _show(tab);
+    if (tab != _settings) _pages.jumpToPage(tab);
+  }
 
   void _openWorkout() => _open(_workout);
 
@@ -82,8 +89,8 @@ class _HomeShellState extends State<HomeShell> {
     if (added && mounted) _openWorkout();
   }
 
-  /// Only built while it's open, so a set isn't shown in two places at once.
-  /// Unsaved sets and the timer are kept by the store.
+  /// Only built while it's on screen. Unsaved sets and the timer are kept by the
+  /// store.
   Widget _workoutTab() => ListenableBuilder(
         listenable: AppStore.instance,
         builder: (context, _) => AppStore.instance.loaded
@@ -104,17 +111,33 @@ class _HomeShellState extends State<HomeShell> {
         },
         child: Scaffold(
           body: IndexedStack(
-            index: _tab,
+            index: _tab == _settings ? 1 : 0,
             children: [
-              StatsPage(
-                name: widget.name,
-                onOpenWorkout: _openWorkout,
-                onOpenChallenges: () => _open(_challenges),
-                onOpenSettings: () => _open(_settings),
+              PageView(
+                controller: _pages,
+                onPageChanged: _show,
+                children: [
+                  _KeepPage(
+                    active: _tab == 0,
+                    child: StatsPage(
+                      name: widget.name,
+                      onOpenWorkout: _openWorkout,
+                      onOpenChallenges: () => _open(_challenges),
+                      onOpenSettings: () => _open(_settings),
+                    ),
+                  ),
+                  _KeepPage(
+                    active: _tab == 1,
+                    child: CalendarPage(onOpenWorkout: _openWorkout),
+                  ),
+                  _workoutTab(),
+                  _KeepPage(
+                    active: _tab == _challenges,
+                    child: ChallengesPage(
+                        name: widget.name, onOpenWorkout: _openWorkout),
+                  ),
+                ],
               ),
-              CalendarPage(onOpenWorkout: _openWorkout),
-              _tab == _workout ? _workoutTab() : const SizedBox(),
-              ChallengesPage(name: widget.name, onOpenWorkout: _openWorkout),
               SettingsPage(
                 name: widget.name,
                 email: widget.email,
@@ -162,6 +185,30 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
       );
+}
+
+/// Keeps a tab as it was, like the month in the calendar, while another one is
+/// open. The keyboard can't reach it until it's [active] again.
+class _KeepPage extends StatefulWidget {
+  const _KeepPage({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_KeepPage> createState() => _KeepPageState();
+}
+
+class _KeepPageState extends State<_KeepPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return ExcludeFocus(excluding: !widget.active, child: widget.child);
+  }
 }
 
 /// Shows how many friend requests and invitations are waiting.

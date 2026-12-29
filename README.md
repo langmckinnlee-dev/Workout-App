@@ -23,6 +23,7 @@ with Flutter and Firebase.
 - Badges for workouts, streaks, heavy lifts and trying new exercises
 - A suggestion for today: push, pull or legs, whichever has rested longest
 - Calendar of past workouts
+- Swipe left or right to go between the tabs
 - A weekly workout goal, and how many weeks in a row you reached it
 - Daily water tracking with a goal
 - A chart of your body weight, which friends can't see

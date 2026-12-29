@@ -63,6 +63,94 @@ void main() {
     expect(find.text('Continue workout'), findsOneWidget);
   });
 
+  int selectedTab(WidgetTester tester) => tester
+      .widget<NavigationBar>(find.byType(NavigationBar))
+      .selectedIndex;
+
+  testWidgets('swiping goes through the tabs in order, and back',
+      (tester) async {
+    await open(tester, const HomeShell());
+    Future<void> swipe(double by) async {
+      await tester.flingFrom(const Offset(260, 700), Offset(by, 0), 1000);
+      await tester.pumpAndSettle();
+    }
+
+    final pages = [
+      (0, find.text("Start today's workout")),
+      (1, find.text('lifted this month')),
+      (3, find.text("Let's get moving")), // 2 is the plus button
+      (4, find.byTooltip('How challenges work')),
+    ];
+    Future<void> isOn(int i) async {
+      expect(selectedTab(tester), pages[i].$1);
+      for (final (j, (_, page)) in pages.indexed) {
+        expect(page.evaluate().length, j == i ? 1 : 0, reason: '$i, $page');
+      }
+    }
+
+    await swipe(200); // nothing before Home
+    await isOn(0);
+    for (final i in [1, 2, 3]) {
+      await swipe(-200);
+      await isOn(i);
+    }
+    await swipe(-200); // nothing after Challenges
+    await isOn(3);
+    for (final i in [2, 1, 0]) {
+      await swipe(200);
+      await isOn(i);
+    }
+
+    // A swipe that goes up and down only scrolls.
+    await tester.flingFrom(
+        const Offset(260, 700), const Offset(-30, -300), 1000);
+    await tester.pumpAndSettle();
+    expect(selectedTab(tester), 0);
+
+    // Settings isn't one of the tabs.
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await swipe(-200);
+    expect(find.text('Log off'), findsOneWidget);
+  });
+
+  testWidgets('sliding the intensity does not change the tab', (tester) async {
+    logBench();
+    await open(tester, const HomeShell());
+    await tester.tap(find.text('Workout'));
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider);
+    final box = tester.getRect(slider);
+    await tester.dragFrom(
+        Offset(box.left + 40, box.center.dy), Offset(box.width - 60, 0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value, 10);
+    await tester.dragFrom(
+        Offset(box.right - 40, box.center.dy), Offset(60 - box.width, 0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value, 1);
+    expect(selectedTab(tester), 3);
+  });
+
+  testWidgets('the calendar stays on its month when swiping away',
+      (tester) async {
+    await open(tester, const HomeShell());
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    final month = find.textContaining(RegExp(r'^[A-Z][a-z]+ \d{4}$'));
+    final now = tester.widget<Text>(month).data;
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    final before = tester.widget<Text>(month).data;
+    expect(before, isNot(now));
+    for (final by in [-200.0, 200.0]) {
+      await tester.flingFrom(const Offset(260, 700), Offset(by, 0), 1000);
+      await tester.pumpAndSettle();
+    }
+    expect(selectedTab(tester), 1);
+    expect(tester.widget<Text>(month).data, before);
+  });
+
   testWidgets('the workout tab keeps unsaved sets and the timer',
       (tester) async {
     logBench();
