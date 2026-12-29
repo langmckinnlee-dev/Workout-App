@@ -1,0 +1,84 @@
+import 'package:flutter_application_1/models/muscle_group.dart';
+import 'package:flutter_application_1/models/workout.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('volume', () {
+    test('adds up weight x reps over every set', () {
+      final e = Exercise('Bench')
+        ..sets.addAll([
+          SetEntry(weight: 100, reps: 10),
+          SetEntry(weight: 110, reps: 5),
+        ]);
+      expect(e.volume, 1550);
+    });
+
+    test('counts both sides of a unilateral set', () {
+      final s = SetEntry(weight: 40, reps: 10, rightWeight: 35, rightReps: 8);
+      expect(s.volume, 680);
+    });
+  });
+
+  group('saving and loading', () {
+    test('an exercise comes back the same', () {
+      final original = Exercise(
+        'Lunge',
+        primary: [MuscleGroup.quads],
+        secondary: [MuscleGroup.glutes],
+        toFailure: true,
+        intensity: 6,
+        unilateral: true,
+      )..sets.addAll([
+          SetEntry(weight: 40, reps: 10, rightWeight: 37.5, rightReps: 9),
+        ]);
+
+      final loaded = Exercise.fromMap(original.toMap());
+
+      expect(loaded.id, original.id);
+      expect(loaded.primary, [MuscleGroup.quads]);
+      expect(loaded.secondary, [MuscleGroup.glutes]);
+      expect(loaded.sets.single.rightWeight, 37.5);
+      expect(loaded.toMap(), original.toMap());
+    });
+
+    test('an old workout without the newer fields still loads', () {
+      final e = Exercise.fromMap({
+        'name': 'Bench',
+        'sets': [
+          {'weight': 135, 'reps': 8},
+        ],
+      }, index: 2);
+
+      expect(e.id, 'old-2');
+      expect(e.intensity, 8);
+      expect(e.toFailure, isFalse);
+      expect(e.unilateral, isFalse);
+      expect(e.sets.single.isUnilateral, isFalse);
+      expect(e.volume, 1080);
+    });
+
+    test('unknown muscle names are skipped', () {
+      final e = Exercise.fromMap({
+        'name': 'Bench',
+        'primary': ['chest', 'not a muscle'],
+      });
+      expect(e.primary, [MuscleGroup.chest]);
+    });
+  });
+
+  test('new exercises get different ids, even with the same name', () {
+    final ids = {for (var i = 0; i < 100; i++) Exercise('Bench').id};
+    expect(ids, hasLength(100));
+  });
+
+  test('a day id turns back into the same day', () {
+    final day = DateTime(2026, 3, 7, 18, 30);
+    expect(dayId(day), '2026-03-07');
+    expect(DateTime.parse(dayId(day)), dayKey(day));
+  });
+
+  test('weights only show decimals when they have them', () {
+    expect(formatWeight(135), '135');
+    expect(formatWeight(37.5), '37.5');
+  });
+}
