@@ -23,9 +23,15 @@ class PageBody extends StatelessWidget {
 /// The bar at the top of a page. On wide screens the title is centered, in line
 /// with [PageBody].
 class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const PageAppBar(this.title, {super.key});
+  const PageAppBar(this.title, {super.key, this.leading, this.actions});
 
   final String title;
+
+  /// Replaces the back button.
+  final Widget? leading;
+
+  /// Buttons on the right.
+  final List<Widget>? actions;
 
   @override
   Size get preferredSize => const Size.fromHeight(68);
@@ -33,6 +39,9 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => AppBar(
         title: Text(title),
+        leading: leading,
+        actions: actions,
+        actionsPadding: const EdgeInsets.only(right: 8),
         centerTitle: MediaQuery.widthOf(context) > 700,
       );
 }

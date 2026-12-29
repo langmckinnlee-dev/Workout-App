@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../data/app_store.dart';
+import '../data/friends_store.dart';
 
 /// Thin wrapper around Firebase Auth so screens never touch it directly.
 class AuthService {
@@ -64,6 +65,7 @@ class AuthService {
 
     final store = AppStore.instance;
     try {
+      await FriendsStore.instance.turnOff();
       await store.deleteEverything();
       await user.delete();
     } catch (_) {

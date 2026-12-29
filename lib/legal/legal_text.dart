@@ -15,7 +15,7 @@ const kContactEmail = 'liftloginform@gmail.com';
 const kLegalUpdated = 'December 29, 2026';
 
 /// Raise this after an important change, and everyone is asked to agree again.
-const kLegalVersion = 1;
+const kLegalVersion = 2;
 
 const kMinimumAge = 13;
 
@@ -48,8 +48,9 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
     'In short',
     [
       'LiftLog stores what you log so it can show it back to you. There are no '
-          'ads and no analytics, and your information is not sold. In Settings '
-          'you can copy your log, or delete everything.',
+          'ads and no analytics, and your information is not sold. Other '
+          'people only see your workouts if you turn on sharing with friends. '
+          'In Settings you can copy your log, or delete everything.',
     ]
   ),
   ('Contact', [kContact]),
@@ -63,6 +64,8 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
       '- Your body weight, only if you enter it.',
       '- Your settings, your custom exercises, and when you agreed to this '
           'policy.',
+      '- If you turn on sharing: the name you choose, your friend code, who '
+          'your friends are, and your challenges and scores.',
       'LiftLog does not ask for your location, contacts, photos or payment '
           'details, and it does not read data from other health apps.',
     ]
@@ -81,15 +84,34 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
     ]
   ),
   (
+    'Friends and challenges',
+    [
+      'This is off until you turn it on in Challenges.',
+      '- Friends you accept can see the name you chose and your workouts from '
+          'the last 30 days: exercises, equipment, sets, weights, reps, times '
+          'and distances.',
+      '- They cannot see your body weight, water, how hard it felt, email '
+          'address or older workouts.',
+      '- Everyone in a challenge can see each other\'s name and score, even if '
+          'they are not friends.',
+      '- Anyone who has your friend code can see the name you chose and ask to '
+          'be your friend.',
+      'You can remove a friend, leave a challenge or get a new code at any '
+          'time. "Stop sharing" deletes the shared copy of your workouts, your '
+          'friends and your scores. People may remember or have saved what they '
+          'already saw.',
+    ]
+  ),
+  (
     'Who else handles it',
     [
       'Google stores the data and runs the sign-in for LiftLog, through '
           'Firebase and Google Sign-In. The website also loads some scripts '
           'and fonts from Google. This means Google receives technical '
           'details such as your IP address and browser type.',
-      'Your information is not shared with anyone else, unless the law '
-          'requires it. It may be stored on Google servers outside your '
-          'country.',
+      'Apart from friends you choose to share with, your information is not '
+          'shared with anyone else, unless the law requires it. It may be '
+          'stored on Google servers outside your country.',
     ]
   ),
   (
@@ -115,8 +137,9 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
     'Your choices',
     [
       '- See and correct it: open any workout, or Settings.',
-      '- Copy your log, settings, name and email: Settings, then "Copy my '
-          'data".',
+      '- Copy your log, settings, friends, name and email: Settings, then '
+          '"Copy my data".',
+      '- Stop sharing with friends: Challenges, then the menu at the top.',
       '- Delete it: see below.',
       '- Ask about it or object to how it is used: use the contact details '
           'above. Depending on where you live, you can also complain to your '
@@ -128,8 +151,8 @@ const kPrivacyPolicy = LegalDocument('Privacy Policy', 'privacy.html', [
     [
       'Sign in to the app or website, open Settings and choose "Delete my '
           'account". This permanently deletes your workouts, water, body '
-          'weight, settings and account. If you can\'t sign in, use the '
-          'contact details above.',
+          'weight, settings, friends, challenges and account. If you can\'t '
+          'sign in, use the contact details above.',
     ]
   ),
   (
@@ -198,6 +221,10 @@ const kTerms = LegalDocument('Terms of Service', 'terms.html', [
     [
       'Do not try to break LiftLog, get into other people\'s accounts, or use '
           'it for anything illegal. Accounts that do can be closed.',
+      'With friends, do not pretend to be someone else, use an offensive name '
+          'or bother people. You can remove anyone, and report a problem with '
+          'the contact details above. Scores come from what people enter, so '
+          'they are not checked.',
     ]
   ),
   (

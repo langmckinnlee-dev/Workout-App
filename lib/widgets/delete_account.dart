@@ -14,8 +14,8 @@ Future<void> deleteAccount(BuildContext context) async {
   final ok = await confirmDelete(
     context,
     title: 'Delete your account?',
-    message: 'All your workouts, water, body weight and settings will be '
-        "deleted for good. This can't be undone.\n\n"
+    message: 'All your workouts, water, body weight, settings, friends and '
+        "challenges will be deleted for good. This can't be undone.\n\n"
         "To make sure it's you, Google will ask you to sign in again.",
     action: 'Delete account',
   );

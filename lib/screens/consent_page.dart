@@ -40,8 +40,10 @@ class _ConsentPageState extends State<ConsentPage> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
             children: [
               const Text(
-                'LiftLog now has terms and a privacy policy. Please read them '
-                'and tick both boxes to keep using your log.',
+                'LiftLog has new terms and a new privacy policy. They cover '
+                'sharing workouts with friends, which stays off unless you '
+                'turn it on.\n\nPlease read them and tick both boxes to keep '
+                'using your log.',
                 style: TextStyle(fontSize: 16, height: 1.4),
               ),
               const SizedBox(height: 16),

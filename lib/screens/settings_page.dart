@@ -1,4 +1,5 @@
 import 'package:flutter_application_1/data/app_store.dart';
+import 'package:flutter_application_1/data/friends_store.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,10 +12,13 @@ import '../widgets/ui.dart';
 import 'legal_page.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, this.name, this.email});
+  const SettingsPage({super.key, this.name, this.email, this.onBack});
 
   final String? name;
   final String? email;
+
+  /// Goes back to Home. Null hides the button.
+  final VoidCallback? onBack;
 
   Future<void> _editBodyWeight(BuildContext context) async {
     final store = AppStore.instance;
@@ -62,7 +66,10 @@ class SettingsPage extends StatelessWidget {
   Future<void> _copyData(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(
-        text: AppStore.instance.exportData(name: name, email: email)));
+        text: AppStore.instance.exportData(
+            name: name,
+            email: email,
+            friends: FriendsStore.instance.export())));
     messenger.showSnackBar(const SnackBar(
         content: Text('Copied. Paste it into a note or file to keep it.')));
   }
@@ -76,7 +83,8 @@ class SettingsPage extends StatelessWidget {
     const gap = SizedBox(height: 14);
 
     return Scaffold(
-      appBar: const PageAppBar('Settings'),
+      appBar: PageAppBar('Settings',
+          leading: onBack == null ? null : BackButton(onPressed: onBack)),
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) => PageBody(
@@ -188,7 +196,9 @@ class SettingsPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Copy my data', style: title),
-                          Text('Your log, settings, name and email, as text.',
+                          Text(
+                              'Your log, settings, friends, name and email, '
+                              'as text.',
                               style: TextStyle(color: kMuted)),
                         ],
                       ),

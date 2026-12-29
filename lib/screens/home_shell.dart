@@ -1,15 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../data/friends_store.dart';
 import '../theme.dart';
 import 'calendar_page.dart';
+import 'challenges_page.dart';
 import 'settings_page.dart';
 import 'stats_page.dart';
 import 'water_page.dart';
 import 'workout_page.dart';
 
 /// The signed-in app: four tabs along the bottom, with a plus button in the
-/// middle that adds an exercise to today's workout.
+/// middle that adds an exercise to today's workout. Settings opens from Home.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.name, this.email});
 
@@ -22,6 +24,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   static const _water = 2;
+  static const _settings = 4; // not in the bar
 
   /// Where the plus button is in the bar. It isn't a tab.
   static const _plus = 2;
@@ -57,46 +60,81 @@ class _HomeShellState extends State<HomeShell> {
           body: IndexedStack(
             index: _tab,
             children: [
-              StatsPage(name: widget.name, onOpenWater: () => _open(_water)),
+              StatsPage(
+                name: widget.name,
+                onOpenWater: () => _open(_water),
+                onOpenSettings: () => _open(_settings),
+              ),
               const CalendarPage(),
               const WaterPage(),
-              SettingsPage(name: widget.name, email: widget.email),
+              ChallengesPage(name: widget.name),
+              SettingsPage(
+                name: widget.name,
+                email: widget.email,
+                onBack: () => _open(0),
+              ),
             ],
           ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab < _plus ? _tab : _tab + 1,
+            selectedIndex: _tab == _settings
+                ? 0
+                : _tab < _plus
+                    ? _tab
+                    : _tab + 1,
             onDestinationSelected: (i) => i == _plus
                 ? _addExercise()
                 : _open(i < _plus ? i : i - 1),
-            destinations: const [
-              NavigationDestination(
+            destinations: [
+              const NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home),
                 label: 'Home',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.calendar_month_outlined),
                 selectedIcon: Icon(Icons.calendar_month),
                 label: 'Calendar',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: _PlusIcon(),
                 label: 'Add',
                 tooltip: 'Add exercise',
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.water_drop_outlined),
                 selectedIcon: Icon(Icons.water_drop),
                 label: 'Water',
               ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Settings',
+              const NavigationDestination(
+                icon: _ChallengesIcon(Icons.emoji_events_outlined),
+                selectedIcon: _ChallengesIcon(Icons.emoji_events),
+                label: 'Challenges',
               ),
             ],
           ),
         ),
+      );
+}
+
+/// Shows how many friend requests and invitations are waiting.
+class _ChallengesIcon extends StatelessWidget {
+  const _ChallengesIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: FriendsStore.instance,
+        builder: (context, _) {
+          final count = FriendsStore.instance.waitingCount;
+          return Badge.count(
+            count: count,
+            isLabelVisible: count > 0,
+            backgroundColor: kOrange,
+            textColor: Colors.black,
+            child: Icon(icon),
+          );
+        },
       );
 }
 

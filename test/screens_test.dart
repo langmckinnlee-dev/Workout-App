@@ -1,4 +1,5 @@
 import 'package:flutter_application_1/data/app_store.dart';
+import 'package:flutter_application_1/data/friends_store.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
 import 'package:flutter_application_1/models/muscle_group.dart';
 import 'package:flutter_application_1/models/workout.dart';
@@ -16,6 +17,7 @@ void main() {
 
   setUp(() {
     store.loaded = true;
+    FriendsStore.instance.show(); // turned off
     store.exercisesFor(today).clear();
     store.addWater(today, -99);
     store.timer.stop();
@@ -62,7 +64,9 @@ void main() {
     expect(find.text('Bench Press · 135 lb × 10'), findsOneWidget);
     expect(find.bySemanticsLabel('${shortDate(today)}, Push'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('alex@example.com'), findsOneWidget);
     expect(find.text('Log off'), findsOneWidget);

@@ -16,6 +16,9 @@ with Flutter and Firebase.
 - Calendar of past workouts
 - Daily water tracking with a goal
 - Cardio by time and distance
+- Friends, added by code, who can see each other's last 30 days of workouts
+- Challenges between friends: most weight, heaviest rep, sets, reps, workouts
+  or cardio
 - Google sign-in, with data synced through Firestore
 - Copy your data or delete your account in Settings
 
@@ -43,6 +46,13 @@ flutter test
 ```
 flutter build web
 firebase deploy --only hosting
+```
+
+Who can see what is decided by `firestore.rules`. Friends and challenges don't
+work until those are published:
+
+```
+firebase deploy --only firestore:rules
 ```
 
 ## Privacy policy and terms

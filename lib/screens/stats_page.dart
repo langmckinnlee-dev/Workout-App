@@ -11,11 +11,13 @@ import 'workout_page.dart';
 
 /// The Home tab.
 class StatsPage extends StatefulWidget {
-  const StatsPage({super.key, this.name, this.onOpenWater});
+  const StatsPage(
+      {super.key, this.name, this.onOpenWater, this.onOpenSettings});
 
   /// The signed-in user's full name, for the greeting.
   final String? name;
   final VoidCallback? onOpenWater;
+  final VoidCallback? onOpenSettings;
 
   @override
   State<StatsPage> createState() => _StatsPageState();
@@ -40,7 +42,13 @@ class _StatsPageState extends State<StatsPage> {
     final store = AppStore.instance;
 
     return Scaffold(
-      appBar: PageAppBar(_greeting),
+      appBar: PageAppBar(_greeting, actions: [
+        IconButton(
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: 'Settings',
+          onPressed: widget.onOpenSettings,
+        ),
+      ]),
       // ListenableBuilder rebuilds whenever the store calls notifyListeners().
       body: ListenableBuilder(
         listenable: store,

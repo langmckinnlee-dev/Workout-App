@@ -1,12 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_application_1/data/app_store.dart';
+import 'package:flutter_application_1/data/friends_store.dart';
 import 'package:flutter_application_1/legal/legal_text.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
+import 'package:flutter_application_1/models/challenge.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/consent_page.dart';
+import 'package:flutter_application_1/screens/friend_page.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/legal_page.dart';
 import 'package:flutter_application_1/screens/login_page.dart';
+import 'package:flutter_application_1/screens/new_challenge_page.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
 import 'package:flutter_application_1/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   final store = AppStore.instance;
   final today = DateTime.now();
+  setUp(FriendsStore.instance.show); // turned off
 
   Future<void> open(WidgetTester tester, Widget page,
       [List<Finder> taps = const []]) async {
@@ -47,6 +52,62 @@ void main() {
     }
   }
 
+  const sam = (
+    id: 'me_sam',
+    uid: 'sam',
+    name: 'Sam',
+    status: FriendStatus.accepted,
+  );
+  Challenge challenge(String id, List<String> joined) => Challenge(
+        id: id,
+        metric: ChallengeMetric.weight,
+        start: dayKey(today),
+        end: dayKey(today),
+        by: 'sam',
+        people: ['sam', 'me', 'kim'],
+        joined: joined,
+        names: {'sam': 'Sam', 'me': 'Alex', 'kim': 'Kim'},
+        scores: {'sam': 900, 'me': 1200},
+      );
+  void friends({bool on = true}) => FriendsStore.instance.show(
+        name: on ? 'Alex' : null,
+        code: on ? 'ABCD2345' : null,
+        friends: [
+          if (on) ...[
+            sam,
+            (
+              id: 'kim_me',
+              uid: 'kim',
+              name: 'Kim',
+              status: FriendStatus.askedMe
+            ),
+            (
+              id: 'lee_me',
+              uid: 'lee',
+              name: 'Lee',
+              status: FriendStatus.waiting
+            ),
+          ],
+        ],
+        challenges: [
+          if (on) ...[
+            challenge('a', ['sam', 'me']),
+            challenge('b', ['sam']),
+          ],
+        ],
+      );
+  for (final on in [true, false]) {
+    testWidgets('challenges are readable and labeled, turned on: $on',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      friends(on: on);
+      await open(tester, const HomeShell(), [find.text('Challenges')]);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      semantics.dispose();
+    });
+  }
+
   final add = find.text('Exercise');
   for (final (name, page, taps) in <(String, Widget, List<Finder>)>[
     ('login', const LoginPage(), []),
@@ -57,7 +118,11 @@ void main() {
     ('muscle', const HomeShell(), [find.text('Quads').last]),
     ('calendar', const HomeShell(), [find.text('Calendar')]),
     ('water', const HomeShell(), [find.text('Water')]),
-    ('settings', const HomeShell(email: 'a@b.c'), [find.text('Settings')]),
+    ('settings', const HomeShell(email: 'a@b.c'),
+        [find.byTooltip('Settings')]),
+    ('new challenge', const NewChallengePage(friends: [sam]), []),
+    ('friend',
+        FriendPage(friend: sam, load: () async => store.workouts), []),
     ('workout', WorkoutPage(date: today), []),
     ('add exercise', WorkoutPage(date: today), [add]),
     ('custom', WorkoutPage(date: today), [add, find.text('Custom exercise')]),
