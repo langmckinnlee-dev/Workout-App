@@ -122,6 +122,27 @@ void main() {
     });
   });
 
+  test('every word in an exercise name gets a capital letter', () {
+    for (final (typed, fixed) in [
+      ('hip abduction', 'Hip Abduction'),
+      ('Cable Lateral raises (single-arm)', 'Cable Lateral Raises (Single-Arm)'),
+      ("farmer's walk", "Farmer's Walk"),
+      ('RDL', 'RDL'),
+      ('ez bar curl w/ 21s', 'Ez Bar Curl W/ 21s'),
+      ('élévation latérale', 'Élévation Latérale'),
+      ('', ''),
+    ]) {
+      expect(titleCase(typed), fixed);
+      // Past workouts are matched by the lowercase name.
+      expect(fixed.toLowerCase(), typed.toLowerCase());
+    }
+  });
+
+  test('names in past workouts are fixed when they load', () {
+    final e = Exercise.fromMap({'name': 'prone leg curl'});
+    expect(e.name, 'Prone Leg Curl');
+  });
+
   test('new exercises get different ids, even with the same name', () {
     final ids = {for (var i = 0; i < 100; i++) Exercise('Bench').id};
     expect(ids, hasLength(100));

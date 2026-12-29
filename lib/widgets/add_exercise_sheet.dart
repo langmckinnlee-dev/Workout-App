@@ -84,7 +84,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       if (_store.hiddenExercises.contains(key)) continue; // removed by user
 
       final edit = _store.exerciseEdits[key];
-      final shownName = edit?['name'] as String? ?? name;
+      final shownName = titleCase(edit?['name'] as String? ?? name);
       final target = edit != null
           ? parseSavedMuscles(shownName, edit['primary'], edit['secondary'])
           : targetOf(e);
@@ -152,7 +152,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       _custom = true;
       _editingKey = null;
       _autofilled = false;
-      _nameController.text = name;
+      _nameController.text = titleCase(name);
     });
   }
 
@@ -190,7 +190,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     if (key == null) return;
     await _store.editExercise(
       key,
-      _nameController.text.trim(),
+      titleCase(_nameController.text.trim()),
       _main.map((m) => m.name).toList(),
       _helping.map((m) => m.name).toList(),
     );
@@ -648,7 +648,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                   Navigator.pop(
                     context,
                     Exercise(
-                      _nameController.text.trim(),
+                      titleCase(_nameController.text.trim()),
                       primary: _main.toList(),
                       secondary: _helping.toList(),
                     ),

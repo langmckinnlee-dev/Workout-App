@@ -173,7 +173,7 @@ class Exercise {
   /// [index] is the exercise's position in its day. Workouts saved before
   /// exercises had ids use it as their id until the day is next saved.
   factory Exercise.fromMap(Map<String, dynamic> m, {int index = 0}) {
-    final name = m['name'] as String;
+    final name = titleCase(m['name'] as String);
     final muscles = parseSavedMuscles(name, m['primary'], m['secondary']);
     final e = Exercise(
       name,
@@ -205,6 +205,13 @@ class Exercise {
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-'
       '${_random.nextInt(0x7fffffff).toRadixString(36)}';
 }
+
+final _wordStart = RegExp(r'(^|[\s\-(\[/&+"])(\p{Ll})', unicode: true);
+
+/// "cable lateral raise (single-arm)" -> "Cable Lateral Raise (Single-Arm)".
+/// The other letters stay as typed, so "RDL" does too.
+String titleCase(String name) => name.replaceAllMapped(
+    _wordStart, (m) => '${m[1]}${m[2]!.toUpperCase()}');
 
 String formatWeight(double w) =>
     w % 1 == 0 ? w.toStringAsFixed(0) : w.toString();

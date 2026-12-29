@@ -112,6 +112,21 @@ void main() {
     expect(find.text('Start set'), findsOneWidget);
   });
 
+  testWidgets('a custom exercise gets capital letters', (tester) async {
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.text('Exercise'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom exercise'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'smith machine lunge ');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Add exercise').last, 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Add exercise').last);
+    await tester.pumpAndSettle();
+    expect(store.exercisesFor(today).single.name, 'Smith Machine Lunge');
+  });
+
   testWidgets('exercises are found by group, name or muscle', (tester) async {
     // Two exercises the user made. One works two body areas.
     store.exercisesFor(DateTime(2026)).addAll([
