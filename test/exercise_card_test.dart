@@ -1,4 +1,5 @@
 import 'package:flutter_application_1/data/set_drafts.dart';
+import 'package:flutter_application_1/models/history.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/widgets/exercise_card.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,7 @@ class _TestPageState extends State<_TestPage> {
               exercise: e,
               drafts: widget.drafts.of(_day, e),
               bodyWeight: 180,
+              best: personalBest(widget.exercises, e),
               onDeleteSet: (index) {
                 e.sets.removeAt(index);
                 _save();
@@ -262,6 +264,26 @@ void main() {
 
     expect(exercises.single.volume, 1800 + 1025);
     expect(inCard('Pull-Up', find.text('Bodyweight + 25 lb')), findsOneWidget);
+  });
+
+  testWidgets('choosing equipment is saved and shows its own best',
+      (tester) async {
+    final exercises = [
+      Exercise('Pushdown', equipment: Equipment.cableRope)
+        ..sets.add(SetEntry(weight: 50, reps: 12)),
+      Exercise('My custom lift')..sets.add(SetEntry(weight: 20, reps: 10)),
+    ];
+    await open(tester, exercises);
+    expect(find.text('Personal best (Cable: rope): 50 lb × 12'),
+        findsOneWidget);
+
+    await tapInCard(tester, 'My custom lift', find.text('Not set').last);
+    await tester.tap(find.text('Dumbbell').last);
+    await tester.pumpAndSettle();
+
+    expect(exercises.last.equipment, Equipment.dumbbell);
+    expect(
+        find.text('Personal best (Dumbbell): 20 lb × 10'), findsOneWidget);
   });
 
   testWidgets('a unilateral set saves both sides', (tester) async {

@@ -13,6 +13,7 @@ class ExerciseCard extends StatefulWidget {
     required this.onDeleteSet,
     required this.onDeleteExercise,
     this.bodyWeight,
+    this.best,
     this.onChanged,
   });
 
@@ -24,6 +25,9 @@ class ExerciseCard extends StatefulWidget {
 
   /// What the user weighs, saved with each bodyweight set. Null if not set.
   final double? bodyWeight;
+
+  /// The heaviest set so far with this equipment, if there is one.
+  final ({double weight, int reps})? best;
 
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
@@ -265,6 +269,13 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
+  /// "135 lb", or for bodyweight exercises "Bodyweight + 25 lb".
+  String _loadText(double weight) {
+    final lb = '${formatWeight(weight)} lb';
+    if (!exercise.bodyweight) return lb;
+    return weight == 0 ? 'Bodyweight' : 'Bodyweight + $lb';
+  }
+
   /// One line of a set: side name (if any), weight, reps.
   Widget _setLine(String side, double weight, int reps) {
     const value = TextStyle(
@@ -272,10 +283,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
       fontSize: 15,
       fontWeight: FontWeight.w600,
     );
-    final lb = '${formatWeight(weight)} lb';
-    final load = !exercise.bodyweight
-        ? lb
-        : (weight == 0 ? 'Bodyweight' : 'Bodyweight + $lb');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -285,7 +292,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               width: 52,
               child: Text(side, style: const TextStyle(color: Colors.white70)),
             ),
-          Expanded(child: Text(load, style: value)),
+          Expanded(child: Text(_loadText(weight), style: value)),
           Expanded(child: Text('$reps reps', style: value)),
         ],
       ),
@@ -344,6 +351,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   @override
   Widget build(BuildContext context) {
+    final best = widget.best;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Padding(
@@ -373,6 +381,13 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 ),
               ],
             ),
+            if (best != null)
+              Text(
+                'Personal best'
+                '${exercise.equipment == null ? '' : ' (${exercise.equipment!.label})'}'
+                ': ${_loadText(best.weight)} × ${best.reps}',
+                style: const TextStyle(color: Colors.white54, fontSize: 13),
+              ),
             for (var i = 0; i < exercise.sets.length; i++) _setBox(i),
             for (var i = 0; i < _drafts.length; i++)
               _draftBox(exercise.sets.length + i + 1, _drafts[i]),
@@ -394,6 +409,29 @@ class _ExerciseCardState extends State<ExerciseCard> {
               ],
             ),
             const Divider(height: 24),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Equipment',
+                      style: TextStyle(color: Colors.white70)),
+                ),
+                DropdownButton<Equipment?>(
+                  value: exercise.equipment,
+                  underline: const SizedBox(),
+                  dropdownColor: const Color(0xFF222222),
+                  style: const TextStyle(color: kGreen, fontSize: 14),
+                  items: [
+                    const DropdownMenuItem(child: Text('Not set')),
+                    for (final e in Equipment.values)
+                      DropdownMenuItem(value: e, child: Text(e.label)),
+                  ],
+                  onChanged: (e) {
+                    setState(() => exercise.equipment = e);
+                    widget.onChanged?.call();
+                  },
+                ),
+              ],
+            ),
             // ---- how hard was it? ----
             Row(
               children: [

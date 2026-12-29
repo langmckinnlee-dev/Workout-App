@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'equipment.dart';
 import 'muscle_group.dart';
+
+export 'equipment.dart';
 
 /// How a set ended.
 enum SetOutcome {
@@ -87,6 +90,7 @@ class Exercise {
     this.intensity = 8,
     this.unilateral = false,
     this.bodyweight = false,
+    this.equipment,
   }) : id = id ?? _newId();
 
   /// Identifies this entry within its day. It stays the same when the day is
@@ -112,6 +116,9 @@ class Exercise {
   /// weight you added, if any.
   bool bodyweight;
 
+  /// What it was done with, or null if not chosen.
+  Equipment? equipment;
+
   final List<SetEntry> sets = [];
 
   /// "Volume" = load x reps, summed over every set (and both sides).
@@ -126,6 +133,7 @@ class Exercise {
         'intensity': intensity,
         'unilateral': unilateral,
         'bodyweight': bodyweight,
+        if (equipment != null) 'equipment': equipment!.name,
       };
 
   /// [index] is the exercise's position in its day. Workouts saved before
@@ -139,6 +147,7 @@ class Exercise {
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
       unilateral: m['unilateral'] as bool? ?? false,
       bodyweight: m['bodyweight'] as bool? ?? false,
+      equipment: Equipment.values.asNameMap()[m['equipment']],
     );
     // Older workouts marked the whole exercise as taken to failure.
     final fallback = m['toFailure'] == true

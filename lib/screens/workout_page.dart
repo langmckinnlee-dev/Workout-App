@@ -29,6 +29,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final exercise = await showAddExerciseSheet(context);
     if (!mounted) return;
     if (exercise != null) {
+      // Start with the same setup as last time.
+      final last = _store.lastLogged(exercise.name);
+      if (last != null) {
+        exercise.equipment = last.equipment;
+        exercise.bodyweight = exercise.bodyweight || last.bodyweight;
+      }
       _exercises.add(exercise);
       _store.saveDay(widget.date);
     }
@@ -86,6 +92,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             exercise: e,
                             drafts: _store.drafts.of(widget.date, e),
                             bodyWeight: _store.bodyWeight,
+                            best: _store.personalBest(e),
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);

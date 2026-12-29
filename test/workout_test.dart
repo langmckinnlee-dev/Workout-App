@@ -41,6 +41,7 @@ void main() {
         intensity: 6,
         unilateral: true,
         bodyweight: true,
+        equipment: Equipment.dumbbell,
       )..sets.addAll([
           SetEntry(
             weight: 40,
@@ -60,6 +61,7 @@ void main() {
       expect(loaded.secondary, [MuscleGroup.glutes]);
       expect(loaded.sets.first.rightWeight, 37.5);
       expect(loaded.bodyweight, isTrue);
+      expect(loaded.equipment, Equipment.dumbbell);
       expect(loaded.sets.first.bodyWeight, 180.5);
       expect(loaded.sets.first.outcome, SetOutcome.toFailure);
       expect(loaded.sets.last.outcome, SetOutcome.missed);

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../models/history.dart' as history;
 import 'set_drafts.dart';
 
 
@@ -125,6 +126,13 @@ class AppStore extends ChangeNotifier {
 
   double get allTimeVolume =>
       _workouts.keys.fold<double>(0, (sum, d) => sum + volumeFor(d));
+
+  /// Your heaviest set of [exercise] with the same equipment.
+  ({double weight, int reps})? personalBest(Exercise exercise) =>
+      history.personalBest(_workouts.values.expand((day) => day), exercise);
+
+  /// The most recent exercise with this name.
+  Exercise? lastLogged(String name) => history.lastLogged(_workouts, name);
 
   /// Days with at least one exercise in the last 7 days (including today).
   int get workoutsThisWeek {

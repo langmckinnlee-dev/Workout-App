@@ -83,6 +83,19 @@ void main() {
       expect(back(45, 180) / back(0, 180), closeTo(0.75, 1e-9));
     });
 
+    test('sets are only compared with the same equipment', () {
+      Exercise pushdown(double w, Equipment equipment) =>
+          _chestLift([(w, 10)])..equipment = equipment;
+      final rope = pushdown(50, Equipment.cableRope);
+      final heavierBar = pushdown(100, Equipment.cableStraightBar);
+      final heavierRope = pushdown(100, Equipment.cableRope);
+
+      double withHistory(Exercise other) =>
+          _chest(computeMuscleStats([rope], history: [rope, other]));
+      expect(withHistory(heavierBar), _chest(computeMuscleStats([rope])));
+      expect(withHistory(heavierRope), lessThan(withHistory(heavierBar)));
+    });
+
     test('a failed attempt is not a set or a new best', () {
       final attempt = _chestLift([(300, 0)], outcome: SetOutcome.missed);
       final alone = computeMuscleStats([attempt]);

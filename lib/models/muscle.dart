@@ -131,19 +131,20 @@ double _secondaryShare(MuscleGroup m) {
   }
 }
 
-/// Sets are only compared with others that share this key. Sets that include
-/// your body weight are kept apart from ones that only list the added weight.
-typedef _LiftKey = (String name, bool withBodyWeight);
+/// Sets are only compared with others that share this key. Different equipment
+/// isn't comparable, and sets that include your body weight are kept apart from
+/// ones that only list the added weight.
+typedef _LiftKey = (String name, Equipment? equipment, bool withBodyWeight);
 
 _LiftKey _key(Exercise e, SetEntry s) =>
-    (e.name.trim().toLowerCase(), s.bodyWeight != null);
+    (e.name.trim().toLowerCase(), e.equipment, s.bodyWeight != null);
 
 /// Estimated one-rep max for a set (Epley formula). 0 if no weight was used.
 double _e1rm(SetEntry s) => (s.totalLoad <= 0 || s.reps <= 0)
     ? 0
     : s.totalLoad * (1 + s.reps / 30);
 
-/// Your best estimated max for each exercise (by name) across [history].
+/// Your best estimated max for each exercise and equipment across [history].
 /// Absurd outliers (like a typo of 1000 lb) are ignored so they can't make
 /// every normal set look light.
 Map<_LiftKey, double> _referenceMaxes(Iterable<Exercise> history) {
