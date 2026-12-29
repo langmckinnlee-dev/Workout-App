@@ -1,17 +1,56 @@
-# flutter_application_1
+# LiftLog
 
-A new Flutter project.
+A workout tracker that shows which muscles you've trained and how hard. Built
+with Flutter and Firebase.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- Log exercises, sets, weight and reps, with left and right sides tracked
+  separately for unilateral lifts
+- Pick from preset exercises or create your own and choose the muscles worked
+- Front and back body heatmap for today, the last 7 days or all time
+- Calendar of past workouts
+- Daily water tracking with a goal
+- Google sign-in, with data synced through Firestore
 
-A few resources to get you started if this is your first Flutter project:
+## Running it
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+You need the [Flutter SDK](https://docs.flutter.dev/get-started/install).
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```
+flutter pub get
+flutter run
+```
+
+The app connects to the Firebase project `liftlog-lang-2026`. To use your own
+project, run `flutterfire configure`.
+
+## Checks
+
+```
+flutter analyze
+flutter test
+```
+
+## Deploying the web app
+
+```
+flutter build web
+firebase deploy --only hosting
+```
+
+## Where things are
+
+| Folder         | Contents                                                |
+| -------------- | ------------------------------------------------------- |
+| `lib/data`     | Loads and saves the signed-in user's data               |
+| `lib/models`   | Workouts, preset exercises and the muscle scoring       |
+| `lib/screens`  | One file per page                                       |
+| `lib/services` | Google sign-in                                          |
+| `lib/widgets`  | Exercise card, exercise picker, body diagram and menu   |
+
+The settings that control the heatmap colours are near the top of
+`lib/models/muscle.dart`.
+
+The Dart package is still called `flutter_application_1`. That name is internal
+and never shown to users.
