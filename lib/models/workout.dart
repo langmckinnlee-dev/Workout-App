@@ -31,6 +31,8 @@ class SetEntry {
     this.rightReps,
     this.outcome = SetOutcome.completed,
     this.bodyWeight,
+    this.setSeconds,
+    this.restSeconds,
   });
 
   final double weight;
@@ -42,6 +44,12 @@ class SetEntry {
   /// What you weighed when you did this set, if it was a bodyweight exercise.
   /// [weight] is then only the weight added on top.
   final double? bodyWeight;
+
+  /// How long the set took, if it was timed.
+  final int? setSeconds;
+
+  /// How long you rested before this set, if it was timed.
+  final int? restSeconds;
 
   /// Everything lifted per rep (on the left side if unilateral).
   double get totalLoad => weight + (bodyWeight ?? 0);
@@ -63,6 +71,8 @@ class SetEntry {
         if (isUnilateral) 'rightReps': rightReps,
         if (outcome != SetOutcome.completed) 'outcome': outcome.name,
         if (bodyWeight != null) 'bodyWeight': bodyWeight,
+        if (setSeconds != null) 'setSeconds': setSeconds,
+        if (restSeconds != null) 'restSeconds': restSeconds,
       };
 
   /// [fallback] is used when the set has no outcome of its own.
@@ -77,6 +87,8 @@ class SetEntry {
         rightReps: (m['rightReps'] as num?)?.toInt(),
         outcome: SetOutcome.values.asNameMap()[m['outcome']] ?? fallback,
         bodyWeight: (m['bodyWeight'] as num?)?.toDouble(),
+        setSeconds: (m['setSeconds'] as num?)?.toInt(),
+        restSeconds: (m['restSeconds'] as num?)?.toInt(),
       );
 }
 
@@ -178,6 +190,10 @@ class Exercise {
 
 String formatWeight(double w) =>
     w % 1 == 0 ? w.toStringAsFixed(0) : w.toString();
+
+/// 95 -> "1:35"
+String formatSeconds(int seconds) =>
+    '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
 /// Strips the time so the same calendar day always gives the same map key.
 DateTime dayKey(DateTime d) => DateTime(d.year, d.month, d.day);

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/history.dart' as history;
 import 'set_drafts.dart';
+import 'workout_timer.dart';
 
 
 
@@ -36,6 +37,9 @@ class AppStore extends ChangeNotifier {
   /// Sets that have been typed in but not saved yet.
   final SetDrafts drafts = SetDrafts();
 
+  /// Times today's sets and rests.
+  final WorkoutTimer timer = WorkoutTimer();
+
   /// False until the signed-in user's data has arrived from Firestore.
   bool loaded = false;
 
@@ -63,6 +67,7 @@ class AppStore extends ChangeNotifier {
     _workouts.clear();
     _water.clear();
     drafts.clear();
+    timer.stop();
     waterGoal = 8;
     bodyWeight = null;
     hiddenExercises.clear();

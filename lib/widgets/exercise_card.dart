@@ -1,4 +1,5 @@
 import 'package:flutter_application_1/data/set_drafts.dart';
+import 'package:flutter_application_1/data/workout_timer.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ class ExerciseCard extends StatefulWidget {
     required this.onDeleteExercise,
     this.bodyWeight,
     this.best,
+    this.timer,
     this.onChanged,
   });
 
@@ -28,6 +30,9 @@ class ExerciseCard extends StatefulWidget {
 
   /// The heaviest set so far with this equipment, if there is one.
   final ({double weight, int reps})? best;
+
+  /// Times sets and rests. Null hides the timer (for past workouts).
+  final WorkoutTimer? timer;
 
   final void Function(int index) onDeleteSet;
   final VoidCallback onDeleteExercise;
@@ -54,7 +59,17 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   void _addSet() => setState(() => _drafts.add(SetDraft()));
 
+  bool _isTiming(SetDraft d) => widget.timer?.isTiming(d) ?? false;
+
+  /// Times the first set that hasn't been timed yet, adding one if needed.
+  void _startSet() {
+    var draft = _drafts.where((d) => d.setSeconds == null).firstOrNull;
+    if (draft == null) _drafts.add(draft = SetDraft());
+    widget.timer!.startSet(draft); // also rebuilds this card
+  }
+
   void _removeDraft(SetDraft d) {
+    if (_isTiming(d)) widget.timer!.stop();
     setState(() => _drafts.remove(d));
     WidgetsBinding.instance.addPostFrameCallback((_) => d.dispose());
   }
@@ -71,8 +86,13 @@ class _ExerciseCardState extends State<ExerciseCard> {
   Future<void> _deleteExercise() async {
     final saved = exercise.sets.length;
     final unsaved = _drafts.where((d) => !d.isBlank).length;
+    void delete() {
+      if (_drafts.any(_isTiming)) widget.timer!.stop();
+      widget.onDeleteExercise();
+    }
+
     // Nothing would be lost, so there's no need to ask.
-    if (saved + unsaved == 0) return widget.onDeleteExercise();
+    if (saved + unsaved == 0) return delete();
 
     String count(int n, String kind) => '$n $kind${n == 1 ? '' : 's'}';
     final what = [
@@ -84,7 +104,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       title: 'Delete ${exercise.name}?',
       message: 'This also deletes $what.',
     );
-    if (ok && mounted) widget.onDeleteExercise();
+    if (ok && mounted) delete();
   }
 
   /// Saves every filled-in set. Untouched blank ones stay on the card.
@@ -136,9 +156,29 @@ class _ExerciseCardState extends State<ExerciseCard> {
         rightReps: rr,
         outcome: d.outcome,
         bodyWeight: exercise.bodyweight ? widget.bodyWeight : null,
+        setSeconds:
+            _isTiming(d) ? widget.timer!.elapsed.inSeconds : d.setSeconds,
+        restSeconds: d.restSeconds,
       ));
     }
-    if (sets.isEmpty) return;
+    if (sets.isEmpty) {
+      if (_drafts.any((d) => d.setSeconds != null || _isTiming(d))) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Fill in the set you timed, then save.')),
+        );
+      }
+      return;
+    }
+
+    final timer = widget.timer;
+    if (timer != null) {
+      if (saved.any(timer.isTiming)) {
+        timer.finishSet();
+      } else if (!timer.isTimingSet && saved.last.setSeconds == null) {
+        timer.startRest(); // the set wasn't timed, so it ended about now
+      }
+    }
 
     setState(() {
       exercise.sets.addAll(sets);
@@ -221,6 +261,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   d.outcome,
                   (o) => setState(() => d.outcome = o),
                 ),
+                if (d.restSeconds != null) _timeText('Rest', d.restSeconds!),
+                if (d.setSeconds != null) _timeText('Set', d.setSeconds!),
               ],
             ),
           ),
@@ -268,6 +310,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ),
     );
   }
+
+  Widget _timeText(String label, int seconds) => Text(
+        '$label ${formatSeconds(seconds)}',
+        style: const TextStyle(color: Colors.white54, fontSize: 13),
+      );
 
   /// "135 lb", or for bodyweight exercises "Bodyweight + 25 lb".
   String _loadText(double weight) {
@@ -339,6 +386,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               ],
             ),
           ),
+          if (s.setSeconds != null) _timeText('Set', s.setSeconds!),
           IconButton(
             icon: const Icon(Icons.close, size: 18),
             tooltip: 'Delete set',
@@ -350,7 +398,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([widget.timer]),
+        builder: (context, _) => _buildCard(context),
+      );
+
+  Widget _buildCard(BuildContext context) {
     final best = widget.best;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -388,10 +441,18 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 ': ${_loadText(best.weight)} × ${best.reps}',
                 style: const TextStyle(color: Colors.white54, fontSize: 13),
               ),
-            for (var i = 0; i < exercise.sets.length; i++) _setBox(i),
+            for (final (i, s) in exercise.sets.indexed) ...[
+              if (s.restSeconds != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Center(child: _timeText('Rest', s.restSeconds!)),
+                ),
+              _setBox(i),
+            ],
             for (var i = 0; i < _drafts.length; i++)
               _draftBox(exercise.sets.length + i + 1, _drafts[i]),
-            Row(
+            Wrap(
+              spacing: 8,
               children: [
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: kBlue),
@@ -399,7 +460,20 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add set'),
                 ),
-                const SizedBox(width: 8),
+                if (widget.timer != null)
+                  _drafts.any(_isTiming)
+                      ? TextButton.icon(
+                          style: TextButton.styleFrom(foregroundColor: kBlue),
+                          onPressed: widget.timer!.finishSet,
+                          icon: const Icon(Icons.stop),
+                          label: const Text('Finish set'),
+                        )
+                      : TextButton.icon(
+                          style: TextButton.styleFrom(foregroundColor: kBlue),
+                          onPressed: _startSet,
+                          icon: const Icon(Icons.timer_outlined),
+                          label: const Text('Start set'),
+                        ),
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: kGreen),
                   onPressed: _drafts.isEmpty ? null : _save,

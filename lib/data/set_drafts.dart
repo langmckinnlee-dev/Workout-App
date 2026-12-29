@@ -10,6 +10,10 @@ class SetDraft {
   final rightReps = TextEditingController();
   SetOutcome outcome = SetOutcome.completed;
 
+  /// How long the set took and the rest before it, if they were timed.
+  int? setSeconds;
+  int? restSeconds;
+
   /// True if nothing has been typed in any box.
   bool get isBlank => [weight, reps, rightWeight, rightReps]
       .every((c) => c.text.trim().isEmpty);

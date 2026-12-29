@@ -1,4 +1,5 @@
 import 'package:flutter_application_1/data/set_drafts.dart';
+import 'package:flutter_application_1/data/workout_timer.dart';
 import 'package:flutter_application_1/models/history.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/widgets/exercise_card.dart';
@@ -10,8 +11,9 @@ final _day = DateTime(2026, 12, 14);
 /// Lists exercise cards the same way WorkoutPage does, without Firebase.
 /// Every save rebuilds the exercises from their maps, like Firestore does.
 class _TestPage extends StatefulWidget {
-  const _TestPage(this.exercises, this.drafts);
+  const _TestPage(this.exercises, this.drafts, this.timer);
 
+  final WorkoutTimer timer;
   final List<Exercise> exercises;
   final SetDrafts drafts;
 
@@ -41,6 +43,7 @@ class _TestPageState extends State<_TestPage> {
               drafts: widget.drafts.of(_day, e),
               bodyWeight: 180,
               best: personalBest(widget.exercises, e),
+              timer: widget.timer,
               onDeleteSet: (index) {
                 e.sets.removeAt(index);
                 _save();
@@ -59,14 +62,22 @@ class _TestPageState extends State<_TestPage> {
 
 void main() {
   late SetDrafts drafts;
-  setUp(() => drafts = SetDrafts());
+  late WorkoutTimer timer;
+  late DateTime now;
+  setUp(() {
+    drafts = SetDrafts();
+    now = DateTime(2026, 12, 14, 18);
+    timer = WorkoutTimer(now: () => now);
+  });
+  void wait(int seconds) => now = now.add(Duration(seconds: seconds));
 
   Future<void> open(WidgetTester tester, List<Exercise> exercises) {
     // Tall enough to show three cards at once.
     tester.view.physicalSize = const Size(800, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    return tester.pumpWidget(MaterialApp(home: _TestPage(exercises, drafts)));
+    return tester
+        .pumpWidget(MaterialApp(home: _TestPage(exercises, drafts, timer)));
   }
 
   Finder inCard(String name, Finder finder) => find.descendant(
@@ -284,6 +295,65 @@ void main() {
     expect(exercises.last.equipment, Equipment.dumbbell);
     expect(
         find.text('Personal best (Dumbbell): 20 lb × 10'), findsOneWidget);
+  });
+
+  Future<void> fill(WidgetTester tester, String name, List<String> values) async {
+    for (final (i, value) in values.indexed) {
+      await tester.enterText(
+          inCard(name, find.byType(TextField)).at(i), value);
+    }
+  }
+
+  testWidgets('set and rest times are saved with the sets', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+
+    await tapInCard(tester, 'Bench', find.text('Start set'));
+    wait(40);
+    await tapInCard(tester, 'Bench', find.text('Finish set'));
+    wait(30);
+    await fill(tester, 'Bench', ['135', '8']);
+    await tapInCard(tester, 'Bench', find.text('Save'));
+    wait(60); // saving doesn't restart the rest
+    await tapInCard(tester, 'Bench', find.text('Start set'));
+    wait(35);
+    await fill(tester, 'Bench', ['145', '6']);
+    await tapInCard(tester, 'Bench', find.text('Save')); // ends the set too
+
+    final sets = exercises.single.sets;
+    expect(sets.map((s) => (s.restSeconds, s.setSeconds)),
+        [(null, 40), (90, 35)]);
+    expect(timer.isResting, isTrue);
+    expect(inCard('Bench', find.text('Rest 1:30')), findsOneWidget);
+    expect(inCard('Bench', find.text('Set 0:40')), findsOneWidget);
+  });
+
+  testWidgets('saving an untimed set starts the rest timer', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+    await typeSet(tester, 'Bench', ['135', '8']);
+    await tapInCard(tester, 'Bench', find.text('Save'));
+
+    expect(timer.isResting, isTrue);
+    expect(exercises.single.sets.single.setSeconds, isNull);
+  });
+
+  testWidgets('a timed set with empty boxes is kept', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+    await tapInCard(tester, 'Bench', find.text('Start set'));
+    await tapInCard(tester, 'Bench', find.text('Save'));
+
+    expect(find.text('Fill in the set you timed, then save.'), findsOneWidget);
+    expect(exercises.single.sets, isEmpty);
+    expect(timer.isTimingSet, isTrue);
+  });
+
+  testWidgets('deleting an exercise stops timing its set', (tester) async {
+    await open(tester, [Exercise('Bench')]);
+    await tapInCard(tester, 'Bench', find.text('Start set'));
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    expect(timer.isTimingSet, isFalse);
   });
 
   testWidgets('a unilateral set saves both sides', (tester) async {

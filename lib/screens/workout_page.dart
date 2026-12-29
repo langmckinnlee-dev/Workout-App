@@ -4,6 +4,7 @@ import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
+import '../widgets/workout_timer_bar.dart';
 
 import '../theme.dart';
 
@@ -24,6 +25,16 @@ class _WorkoutPageState extends State<WorkoutPage> {
   List<Exercise> get _exercises => _store.exercisesFor(widget.date);
 
   bool get _isToday => dayKey(widget.date) == dayKey(DateTime.now());
+
+  /// Timing only makes sense for today's workout, not when filling in an old
+  /// one. Decided once, so it doesn't vanish if you train past midnight.
+  late final bool _timed;
+
+  @override
+  void initState() {
+    super.initState();
+    _timed = _isToday;
+  }
 
   Future<void> _addExercise() async {
     final exercise = await showAddExerciseSheet(context);
@@ -76,6 +87,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 ),
               ),
               const Divider(height: 1),
+              if (_timed) WorkoutTimerBar(timer: _store.timer),
               Expanded(
                 child: exercises.isEmpty
                     ? const Center(
@@ -93,6 +105,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             drafts: _store.drafts.of(widget.date, e),
                             bodyWeight: _store.bodyWeight,
                             best: _store.personalBest(e),
+                            timer: _timed ? _store.timer : null,
                             onDeleteSet: (index) {
                               e.sets.removeAt(index);
                               _store.saveDay(widget.date);

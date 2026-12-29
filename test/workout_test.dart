@@ -50,6 +50,8 @@ void main() {
             rightReps: 9,
             outcome: SetOutcome.toFailure,
             bodyWeight: 180.5,
+            setSeconds: 42,
+            restSeconds: 95,
           ),
           SetEntry(weight: 60, reps: 0, outcome: SetOutcome.missed),
         ]);
@@ -63,6 +65,8 @@ void main() {
       expect(loaded.bodyweight, isTrue);
       expect(loaded.equipment, Equipment.dumbbell);
       expect(loaded.sets.first.bodyWeight, 180.5);
+      expect(loaded.sets.first.setSeconds, 42);
+      expect(loaded.sets.first.restSeconds, 95);
       expect(loaded.sets.first.outcome, SetOutcome.toFailure);
       expect(loaded.sets.last.outcome, SetOutcome.missed);
       expect(loaded.toMap(), original.toMap());
@@ -117,6 +121,11 @@ void main() {
     final day = DateTime(2026, 3, 7, 18, 30);
     expect(dayId(day), '2026-03-07');
     expect(DateTime.parse(dayId(day)), dayKey(day));
+  });
+
+  test('times are shown as minutes and seconds', () {
+    expect(formatSeconds(5), '0:05');
+    expect(formatSeconds(95), '1:35');
   });
 
   test('weights only show decimals when they have them', () {
