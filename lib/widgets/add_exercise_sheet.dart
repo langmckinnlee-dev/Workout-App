@@ -22,6 +22,11 @@ Future<Exercise?> showAddExerciseSheet(BuildContext context) {
   );
 }
 
+/// The category of exercises the user made, and the tab that lists them all.
+const _yours = 'Your exercises';
+const _yoursTab = 'Yours';
+const _allTab = 'All';
+
 class _AddExerciseSheet extends StatefulWidget {
   const _AddExerciseSheet();
 
@@ -40,16 +45,27 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   final Map<PresetExercise, String> _keyOf = {};
 
   /// Everything we can suggest: exercises you've logged before + the presets.
-  late List<PresetExercise> _known = _buildKnown();
+  List<PresetExercise> _known = [];
 
+  final _searchController = TextEditingController();
   String _query = '';
+
+  /// The group being shown: a body area, [_yoursTab] or [_allTab].
+  late String _tab = _keyOf.isEmpty ? _allTab : _yoursTab;
   bool _custom = false;
   bool _autofilled = false; // true right after a suggestion was tapped
   String? _editingKey; // set while editing one of "Your exercises"
 
   @override
+  void initState() {
+    super.initState();
+    _known = _buildKnown();
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -74,7 +90,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           : targetOf(e);
       final candidate = PresetExercise(
         shownName,
-        'Your exercises',
+        _yours,
         target?.primary ?? const [],
         target?.secondary ?? const [],
       );
@@ -92,22 +108,33 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return [...sorted, ...kPresetExercises];
   }
 
-  /// Exercises matching [query]: names that START with it first, then names
-  /// that merely contain it.
-  List<PresetExercise> _matching(String query) {
+  /// The body areas [p] is listed under. Presets have one. Your own exercises are
+  /// in every area they mainly work.
+  Set<String> _groupsOf(PresetExercise p) => p.category == _yours
+      ? {for (final m in p.primary) m.region.label}
+      : {p.category};
+
+  /// Exercises whose name matches [query]: names that START with it first, then
+  /// names that merely contain it. With [andMuscles], exercises for a matching
+  /// muscle or body area come last.
+  List<PresetExercise> _matching(String query, {bool andMuscles = false}) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return _known;
     final starts = <PresetExercise>[];
     final contains = <PresetExercise>[];
+    final muscles = <PresetExercise>[];
     for (final p in _known) {
       final n = p.name.toLowerCase();
       if (n.startsWith(q)) {
         starts.add(p);
       } else if (n.contains(q)) {
         contains.add(p);
+      } else if (andMuscles &&
+          [..._groupsOf(p), for (final m in p.primary) m.label]
+              .any((name) => name.toLowerCase().contains(q))) {
+        muscles.add(p);
       }
     }
-    return [...starts, ...contains];
+    return [...starts, ...contains, ...muscles];
   }
 
   /// A few autofill suggestions for the name being typed (skips exact matches).
@@ -261,8 +288,20 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       ),
     ];
 
-    if (q.isEmpty) {
-      // Browsing: grouped under category headings.
+    Widget note(String text) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(text, style: const TextStyle(color: kMuted)),
+        );
+
+    if (q.isNotEmpty) {
+      // Searching looks through every group, best matches first.
+      final matches = _matching(q, andMuscles: true);
+      items.addAll(matches.map(_exerciseTile));
+      if (matches.isEmpty) {
+        items.add(
+            note('No matches. Tap "Custom exercise" above to create it.'));
+      }
+    } else if (_tab == _allTab) {
       String? lastCategory;
       for (final p in _known) {
         if (p.category != lastCategory) {
@@ -278,17 +317,13 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         items.add(_exerciseTile(p));
       }
     } else {
-      // Searching: one flat list, best matches first.
-      final matches = _matching(q);
-      if (matches.isEmpty) {
-        items.add(const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('No matches. Tap "Custom exercise" above to create it.',
-              style: TextStyle(color: kMuted)),
-        ));
-      }
-      for (final p in matches) {
-        items.add(_exerciseTile(p));
+      final shown = _known.where((p) => _tab == _yoursTab
+          ? p.category == _yours
+          : _groupsOf(p).contains(_tab));
+      items.addAll(shown.map(_exerciseTile));
+      if (shown.isEmpty) {
+        items.add(note('Exercises you make yourself show up here and in the '
+            'group they belong to.'));
       }
     }
 
@@ -314,15 +349,76 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
-            decoration: const InputDecoration(
-              hintText: 'Search exercises',
-              prefixIcon: Icon(Icons.search),
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: 'Search exercises or muscles',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() {
+                        _searchController.clear();
+                        _query = '';
+                      }),
+                    ),
             ),
             onChanged: (v) => setState(() => _query = v),
           ),
         ),
-        Expanded(child: ListView(children: items)),
+        // Searching covers every group, so the tabs make room for the results.
+        if (q.isEmpty) _tabs(),
+        Expanded(
+          // A new list for each tab, so it starts at the top.
+          child: ListView(
+            key: ValueKey(q.isEmpty ? _tab : ''),
+            children: items,
+          ),
+        ),
       ],
+    );
+  }
+
+  /// Two rows of tabs, so every group is one tap away without scrolling.
+  Widget _tabs() {
+    final names = [
+      _yoursTab,
+      for (final region in BodyRegion.values) region.label,
+      _allTab,
+    ];
+    Widget tab(String name) {
+      final selected = name == _tab;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Semantics(
+            selected: selected,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                foregroundColor: selected ? Colors.black : Colors.white,
+                backgroundColor: selected ? kBlue : kSurfaceHigh,
+              ),
+              onPressed: () => setState(() => _tab = name),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(name)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(13, 8, 13, 4),
+      child: Column(
+        children: [
+          Row(children: [for (final name in names.take(4)) tab(name)]),
+          Row(children: [for (final name in names.skip(4)) tab(name)]),
+        ],
+      ),
     );
   }
 
@@ -479,7 +575,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                   ListTile(
                     dense: true,
                     leading: Icon(
-                      p.category == 'Your exercises'
+                      p.category == _yours
                           ? Icons.history
                           : Icons.fitness_center,
                       size: 18,

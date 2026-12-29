@@ -416,8 +416,8 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
               padding: EdgeInsets.only(top: 18),
               child: Text(
                 'The app does not know which muscles this works. You can '
-                'choose them when you add an exercise: tap Edit next to it '
-                'under "Your exercises".',
+                'choose them when you add an exercise: find it in the Yours '
+                'tab and tap Edit.',
               ),
             ),
           if (main.isNotEmpty)

@@ -1,5 +1,6 @@
 import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/models/exercise_library.dart';
+import 'package:flutter_application_1/models/muscle_group.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
@@ -108,5 +109,49 @@ void main() {
 
     expect(store.exercisesFor(today).single.name, 'Bench Press');
     expect(find.text('Start set'), findsOneWidget);
+  });
+
+  testWidgets('exercises are found by group, name or muscle', (tester) async {
+    // Two exercises the user made. One works two body areas.
+    store.exercisesFor(DateTime(2026)).addAll([
+      Exercise('Supline Press', primary: [MuscleGroup.lowerChest]),
+      Exercise('Tire Flip', primary: [MuscleGroup.glutes, MuscleGroup.traps]),
+    ]);
+    addTearDown(() => store.exercisesFor(DateTime(2026)).clear());
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.text('Exercise'));
+    await tester.pumpAndSettle();
+
+    Future<void> openTab(String name) async {
+      await tester.tap(find.widgetWithText(TextButton, name));
+      await tester.pumpAndSettle();
+    }
+
+    // It opens on the user's own exercises.
+    expect(find.text('Supline Press'), findsOneWidget);
+    expect(find.text('Tire Flip'), findsOneWidget);
+    expect(find.text('Bench Press'), findsNothing);
+
+    await openTab('Chest');
+    expect(find.text('Supline Press'), findsOneWidget);
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('Tire Flip'), findsNothing);
+
+    for (final group in ['Legs', 'Back']) {
+      await openTab(group);
+      expect(find.text('Tire Flip'), findsOneWidget, reason: group);
+      expect(find.text('Supline Press'), findsNothing, reason: group);
+    }
+
+    // A search looks in every group, also by muscle.
+    await tester.enterText(find.byType(TextField), 'rear delt');
+    await tester.pumpAndSettle();
+    expect(find.text('Rear Delt Fly'), findsOneWidget);
+    expect(find.text('Face Pull'), findsOneWidget);
+    expect(find.text('Tire Flip'), findsNothing);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tire Flip'), findsOneWidget); // back on the Back tab
   });
 }
