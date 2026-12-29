@@ -47,7 +47,7 @@ firebase deploy --only hosting
 | `lib/models`   | Workouts, preset exercises and the muscle scoring       |
 | `lib/screens`  | One file per page                                       |
 | `lib/services` | Google sign-in                                          |
-| `lib/widgets`  | Exercise card, exercise picker, body diagram and menu   |
+| `lib/widgets`  | Exercise card, exercise picker, body diagram and charts |
 
 The settings that control the heatmap colours are near the top of
 `lib/models/muscle.dart`.

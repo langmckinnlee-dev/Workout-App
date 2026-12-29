@@ -3,10 +3,15 @@ import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 
+import '../services/auth_service.dart';
 import '../theme.dart';
+import '../widgets/ui.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.name, this.email});
+
+  final String? name;
+  final String? email;
 
   Future<void> _editBodyWeight(BuildContext context) async {
     final store = AppStore.instance;
@@ -54,49 +59,112 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppStore.instance;
+    const title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
+    const value = TextStyle(
+        color: kBlue, fontSize: 16, fontWeight: FontWeight.w700);
+    const gap = SizedBox(height: 14);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings',
-            style: TextStyle(color: kBlue, fontWeight: FontWeight.bold)),
-      ),
+      appBar: const PageAppBar('Settings'),
       body: ListenableBuilder(
         listenable: store,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Daily water goal'),
-              trailing: Text('${store.waterGoal} glasses',
-                  style: const TextStyle(color: kGreen)),
-            ),
-            Slider(
-              value: store.waterGoal.toDouble(),
-              min: 1,
-              max: 16,
-              divisions: 15,
-              label: '${store.waterGoal}',
-              onChanged: (v) => store.setWaterGoal(v.round()),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Body weight'),
-              subtitle: const Text(
-                'Counts toward volume in bodyweight exercises. '
-                'Changing it only affects new sets.',
-                style: TextStyle(color: Colors.white54, fontSize: 12),
+        builder: (context, _) => PageBody(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              if (name != null || email != null) ...[
+                Panel(
+                  child: Row(
+                    children: [
+                      const IconBadge(Icons.person, size: 56),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (name != null) Text(name!, style: title),
+                            if (email != null)
+                              Text(email!,
+                                  style: const TextStyle(color: kMuted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                gap,
+              ],
+              Panel(
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        const IconBadge(Icons.water_drop),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Text('Daily water goal', style: title),
+                        ),
+                        Text('${store.waterGoal} glasses', style: value),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Slider(
+                      value: store.waterGoal.toDouble(),
+                      min: 1,
+                      max: 16,
+                      divisions: 15,
+                      inactiveColor: kSurfaceHigh,
+                      label: '${store.waterGoal}',
+                      onChanged: (v) => store.setWaterGoal(v.round()),
+                    ),
+                  ],
+                ),
               ),
-              trailing: Text(
-                store.bodyWeight == null
-                    ? 'Not set'
-                    : '${formatWeight(store.bodyWeight!)} lb',
-                style: const TextStyle(color: kGreen),
+              gap,
+              Panel(
+                onTap: () => _editBodyWeight(context),
+                child: Row(
+                  children: [
+                    const IconBadge(Icons.monitor_weight, color: kGreen),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Body weight', style: title),
+                          Text(
+                            'Counts toward volume in bodyweight exercises. '
+                            'Changing it only affects new sets.',
+                            style: TextStyle(color: kMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      store.bodyWeight == null
+                          ? 'Not set'
+                          : '${formatWeight(store.bodyWeight!)} lb',
+                      style: value,
+                    ),
+                  ],
+                ),
               ),
-              onTap: () => _editBodyWeight(context),
-            ),
-            // Add more settings here (units, reminders, etc.)
-          ],
+              // Add more settings here (units, reminders, etc.)
+              gap,
+              // main.dart shows the login page once signed out.
+              const Panel(
+                onTap: AuthService.signOut,
+                child: Row(
+                  children: [
+                    IconBadge(Icons.logout, color: kRed),
+                    SizedBox(width: 14),
+                    Text('Log off', style: title),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

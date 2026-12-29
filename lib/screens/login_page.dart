@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 
 import '../theme.dart';
+import '../widgets/ui.dart';
 
 /// No navigation code needed here: when sign-in succeeds, the auth gate in
 /// main.dart swaps this screen for the stats page automatically.
@@ -46,54 +47,79 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.fitness_center, size: 64, color: kBlue),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'LiftLog',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        color: kBlue, fontSize: 36, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Sign in to sync your workouts',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                  const SizedBox(height: 40),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kBlue,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0E4169), kBackground],
+            stops: [0, 0.6],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          gradient:
+                              const LinearGradient(colors: [kBlue, kGreen]),
+                        ),
+                        child: const Icon(Icons.fitness_center,
+                            size: 42, color: Colors.black),
+                      ),
                     ),
-                    onPressed: _busy ? null : _signIn,
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.login),
-                    label: const Text('Continue with Google'),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(_error!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.redAccent)),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'LiftLog',
+                      style: TextStyle(
+                          fontSize: 52, height: 1, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      "Log your lifts and see what you've trained.",
+                      style: TextStyle(fontSize: 18, color: Color(0xFFDDE3EA)),
+                    ),
+                    const SizedBox(height: 36),
+                    _feature(Icons.accessibility_new, kOrange,
+                        'A heatmap of every muscle you work'),
+                    _feature(Icons.emoji_events, kGreen,
+                        'Personal bests for every lift'),
+                    _feature(Icons.timer_outlined, kBlue,
+                        'Set and rest timers built in'),
+                    const SizedBox(height: 28),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56)),
+                      onPressed: _busy ? null : _signIn,
+                      icon: _busy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.login),
+                      label: const Text('Continue with Google'),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Text(_error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: kRed)),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -101,4 +127,19 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
+
+  Widget _feature(IconData icon, Color color, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          children: [
+            IconBadge(icon, color: color),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(text,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      );
 }
