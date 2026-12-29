@@ -64,7 +64,17 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Muscles worked'), findsOneWidget);
+    expect(find.text('Your muscles'), findsOneWidget);
+  });
+
+  testWidgets('a workout shows which muscles an exercise works',
+      (tester) async {
+    logBench();
+    await open(tester, WorkoutPage(date: today));
+    await tester.tap(find.byTooltip('Muscles worked'));
+    await tester.pumpAndSettle();
+    expect(find.text('Main muscles, 1 set each'), findsOneWidget);
+    expect(find.textContaining('Triceps. '), findsOneWidget);
   });
 
   testWidgets('glasses of water can be added and removed', (tester) async {

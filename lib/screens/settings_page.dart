@@ -163,6 +163,13 @@ class SettingsPage extends StatelessWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: kMuted),
+                onPressed: () =>
+                    showLicensePage(context: context, applicationName: 'LiftLog'),
+                child: const Text('Open source licenses'),
+              ),
             ],
           ),
         ),

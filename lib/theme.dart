@@ -16,14 +16,14 @@ const kMuted = Color(0xFFA3AFBD); // less important text
 
 /// Each body area has its own color, always shown next to the name. The set is
 /// checked to stay distinguishable for color-blind people.
-Color areaColor(MuscleGroup? muscle) => switch (muscle?.region) {
+Color areaColor(MuscleGroup? muscle, {Color orElse = kMuted}) => switch (muscle?.region) {
       BodyRegion.chest => const Color(0xFF3987E5),
       BodyRegion.back => const Color(0xFF199E70),
       BodyRegion.shoulders => const Color(0xFFD95926),
       BodyRegion.arms => const Color(0xFFC98500),
       BodyRegion.core => const Color(0xFF9085E9),
       BodyRegion.legs => const Color(0xFFD55181),
-      null => kMuted,
+      null => orElse,
     };
 
 ThemeData buildAppTheme() {

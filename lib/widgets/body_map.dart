@@ -1,0 +1,202 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../models/muscle_group.dart';
+import '../theme.dart';
+import 'body_shapes.dart';
+
+/// Muscles without any color.
+const kPlainMuscle = Color(0xFF364452);
+
+/// Colors along a scale from 0 to 1.
+class ColorRamp {
+  const ColorRamp(this.stops);
+
+  final List<(double, Color)> stops;
+
+  Color at(double t) {
+    for (var i = 1; i < stops.length; i++) {
+      final (t0, c0) = stops[i - 1];
+      final (t1, c1) = stops[i];
+      if (t <= t1) return Color.lerp(c0, c1, (t - t0) / (t1 - t0))!;
+    }
+    return stops.last.$2;
+  }
+
+  LinearGradient get gradient => LinearGradient(
+        colors: [for (final (_, color) in stops) color],
+        stops: [for (final (stop, _) in stops) stop],
+      );
+}
+
+/// How much a muscle was trained. It gets steadily brighter, so it also works
+/// for color-blind people.
+const kHeat = ColorRamp([
+  (0.00, Color(0xFF5A2D49)),
+  (0.25, Color(0xFFA8324F)),
+  (0.50, Color(0xFFF0673D)),
+  (1.00, Color(0xFFFFD166)),
+]);
+
+/// How rested a muscle is: orange is tired, teal is ready.
+const kRest = ColorRamp([
+  (0.00, Color(0xFFFF8A4C)),
+  (0.50, Color(0xFFA9815F)),
+  (0.80, Color(0xFF3E8C84)),
+  (1.00, Color(0xFF23766F)),
+]);
+
+/// The front and back of the body, with each muscle in the color from
+/// [colorOf] (null leaves it plain).
+class BodyMap extends StatelessWidget {
+  const BodyMap({
+    super.key,
+    required this.colorOf,
+    this.glows,
+    this.selected,
+    this.onTap,
+    this.maxWidth = 460,
+  });
+
+  final Color? Function(MuscleGroup) colorOf;
+
+  /// Which muscles get a soft glow around them.
+  final bool Function(MuscleGroup)? glows;
+  final MuscleGroup? selected;
+  final ValueChanged<MuscleGroup>? onTap;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Row(
+            children: [
+              Expanded(child: _side('Front', front: true)),
+              const SizedBox(width: 8),
+              Expanded(child: _side('Back', front: false)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _side(String label, {required bool front}) {
+    final shapes = BodyShapes.of(front: front);
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: kBodySize.aspectRatio,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final scale = box.maxWidth / kBodySize.width;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: onTap == null
+                    ? null
+                    : (tap) {
+                        final muscle = shapes.hitTest(
+                            tap.localPosition / scale,
+                            reach: 12 / scale);
+                        if (muscle != null) onTap!(muscle);
+                      },
+                child: CustomPaint(
+                  size: box.biggest,
+                  painter: _BodyPainter(
+                    shapes,
+                    {for (final m in shapes.muscles.keys) m: colorOf(m)},
+                    {
+                      for (final m in shapes.muscles.keys)
+                        if (glows?.call(m) ?? false) m,
+                    },
+                    selected,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(label, style: const TextStyle(color: kMuted, fontSize: 13)),
+      ],
+    );
+  }
+}
+
+class _BodyPainter extends CustomPainter {
+  _BodyPainter(this.shapes, this.colors, this.glowing, this.selected);
+
+  final BodyShapes shapes;
+  final Map<MuscleGroup, Color?> colors;
+  final Set<MuscleGroup> glowing;
+  final MuscleGroup? selected;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / kBodySize.width);
+    canvas.drawPath(shapes.outline, Paint()..color = const Color(0xFF232D38));
+    final other = Paint()..color = const Color(0xFF2B3642);
+    for (final path in shapes.other) {
+      canvas.drawPath(path, other);
+    }
+
+    for (final m in glowing) {
+      final glow = Paint()
+        ..color = colors[m]!.withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+      for (final path in shapes.muscles[m]!) {
+        canvas.drawPath(path, glow);
+      }
+    }
+    shapes.muscles.forEach((m, paths) {
+      final fill = Paint()..color = colors[m] ?? kPlainMuscle;
+      for (final path in paths) {
+        canvas.drawPath(path, fill);
+      }
+    });
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeJoin = StrokeJoin.round
+      ..color = Colors.white;
+    for (final path in shapes.muscles[selected] ?? const <Path>[]) {
+      canvas.drawPath(path, outline);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BodyPainter old) => true;
+}
+
+/// A color scale with a label at each of [ticks] (0 to 1).
+class RampLegend extends StatelessWidget {
+  const RampLegend(this.ramp, {super.key, required this.ticks});
+
+  final ColorRamp ramp;
+  final List<(double, String)> ticks;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(5),
+              gradient: ramp.gradient,
+            ),
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 18,
+            child: Stack(
+              children: [
+                for (final (at, label) in ticks)
+                  Align(
+                    alignment: Alignment(at * 2 - 1, 0),
+                    child: Text(label,
+                        style: const TextStyle(color: kMuted, fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+}

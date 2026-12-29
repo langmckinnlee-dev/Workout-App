@@ -1,29 +1,13 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
 import '../models/fun_fact.dart';
-import '../models/muscle.dart';
 import '../models/workout.dart';
 import '../theme.dart';
-import '../widgets/muscle_diagram.dart';
+import '../widgets/muscle_panel.dart';
 import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
 import 'workout_page.dart';
-
-/// How far back the body map looks. [days] is null for everything.
-enum _Period {
-  today('Today', 1),
-  week('7 days', 7),
-  month('30 days', 30),
-  all('All time', null);
-
-  const _Period(this.label, this.days);
-
-  final String label;
-  final int? days;
-}
 
 /// The Home tab.
 class StatsPage extends StatefulWidget {
@@ -38,8 +22,6 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
-  _Period _period = _Period.week;
-
   String get _greeting {
     final hour = DateTime.now().hour;
     final hello = hour < 5
@@ -87,7 +69,7 @@ class _StatsPageState extends State<StatsPage> {
                   ),
                 ),
                 gap,
-                _muscles(store, today),
+                MusclePanel(workouts: store.workouts, today: today),
               ],
             ),
           );
@@ -215,46 +197,6 @@ class _StatsPageState extends State<StatsPage> {
             minHeight: 8,
             borderRadius: BorderRadius.circular(4),
             backgroundColor: kSurfaceHigh,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _muscles(AppStore store, DateTime today) {
-    final everything = store.exercisesBetween(DateTime(2000), DateTime(2100));
-    final past = store.workoutDays();
-    final sinceFirst =
-        past.isEmpty ? 1 : daysBetween(past.last, today) + 1;
-    // Averaged per week, without counting time from before the first workout.
-    final days = math.min(_period.days ?? sinceFirst, sinceFirst);
-    final isToday = _period == _Period.today;
-
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Muscles worked', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 14),
-          SegmentedButton<_Period>(
-            showSelectedIcon: false,
-            segments: [
-              for (final p in _Period.values)
-                ButtonSegment(value: p, label: Text(p.label)),
-            ],
-            selected: {_period},
-            onSelectionChanged: (s) => setState(() => _period = s.first),
-          ),
-          const SizedBox(height: 20),
-          MuscleDiagram(
-            stats: computeMuscleStats(
-              store.exercisesBetween(
-                  DateTime(today.year, today.month, today.day - days + 1),
-                  today),
-              history: everything,
-              weeks: math.max(1, days / 7),
-              full: isToday ? kFullSetsDay : kFullSetsWeek,
-            ),
           ),
         ],
       ),

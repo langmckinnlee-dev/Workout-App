@@ -1,10 +1,12 @@
 import 'package:flutter_application_1/data/set_drafts.dart';
 import 'package:flutter_application_1/data/workout_timer.dart';
+import 'package:flutter_application_1/models/muscle.dart';
 import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'confirm_dialog.dart';
+import 'muscle_sheet.dart';
 import 'ui.dart';
 
 class ExerciseCard extends StatefulWidget {
@@ -451,9 +453,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
       );
 
   /// The color of the body area this exercise mainly works.
-  Color get _color => exercise.primary.isEmpty
-      ? kBlue
-      : areaColor(exercise.primary.first);
+  Color get _color =>
+      areaColor(targetOf(exercise)?.primary.firstOrNull, orElse: kBlue);
 
   /// The logged set that is the personal best, or -1 if it was another day.
   int get _bestIndex {
@@ -507,7 +508,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        IconBadge(Icons.fitness_center, color: _color),
+        Tooltip(
+          message: 'Muscles worked',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(13),
+            onTap: () => showExerciseMuscles(context, exercise),
+            child: IconBadge(Icons.accessibility_new, color: _color),
+          ),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
