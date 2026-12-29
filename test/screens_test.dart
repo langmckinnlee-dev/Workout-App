@@ -5,6 +5,7 @@ import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
 import 'package:flutter_application_1/theme.dart';
+import 'package:flutter_application_1/widgets/ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -137,8 +138,18 @@ void main() {
     expect(find.text('Bench Press'), findsOneWidget);
     expect(find.text('Tire Flip'), findsNothing);
 
-    for (final group in ['Legs', 'Back']) {
+    for (final (group, region) in [
+      ('Legs', BodyRegion.legs),
+      ('Back', BodyRegion.back),
+    ]) {
       await openTab(group);
+      // Every exercise has the color of the tab, below the custom button.
+      expect(
+          tester.widgetList<IconBadge>(find.descendant(
+              of: find.byType(ListTile), matching: find.byType(IconBadge)))
+              .skip(1)
+              .every((badge) => badge.color == regionColor(region)),
+          isTrue);
       expect(find.text('Tire Flip'), findsOneWidget, reason: group);
       expect(find.text('Supline Press'), findsNothing, reason: group);
     }

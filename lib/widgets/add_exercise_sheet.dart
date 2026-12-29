@@ -310,7 +310,11 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
             padding: const EdgeInsets.fromLTRB(16, 22, 16, 6),
             child: Text(
               p.category,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                color: _groupColor(p.category, asLabel: true),
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ));
         }
@@ -380,6 +384,16 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     );
   }
 
+  /// The color of a body area's exercises, or null for any other group.
+  static Color? _groupColor(String name, {bool asLabel = false}) {
+    for (final region in BodyRegion.values) {
+      if (region.label != name) continue;
+      final color = regionColor(region);
+      return asLabel ? asText(color) : color;
+    }
+    return null;
+  }
+
   /// Two rows of tabs, so every group is one tap away without scrolling.
   Widget _tabs() {
     final names = [
@@ -389,6 +403,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     ];
     Widget tab(String name) {
       final selected = name == _tab;
+      final color = _groupColor(name);
       return Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -400,8 +415,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
                 minimumSize: const Size(0, 40),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
-                foregroundColor: selected ? Colors.black : Colors.white,
-                backgroundColor: selected ? kBlue : kSurfaceHigh,
+                foregroundColor: selected
+                    ? textOn(color ?? Colors.white)
+                    : (color == null ? Colors.white : asText(color)),
+                backgroundColor: selected
+                    ? color ?? Colors.white
+                    : color?.withValues(alpha: 0.2) ?? kSurfaceHigh,
               ),
               onPressed: () => setState(() => _tab = name),
               child: FittedBox(fit: BoxFit.scaleDown, child: Text(name)),
@@ -427,9 +446,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
 
   Widget _exerciseTile(PresetExercise p) {
     final isMine = _keyOf.containsKey(p); // only "Your exercises" can be changed
+    // Matches the tab it's in, or its own group in the mixed lists.
+    final color = (_query.trim().isEmpty ? _groupColor(_tab) : null) ??
+        _groupColor(p.category) ??
+        areaColor(p.primary.firstOrNull);
     return ListTile(
-      leading: IconBadge(Icons.fitness_center,
-          color: areaColor(p.primary.firstOrNull)),
+      leading: IconBadge(Icons.fitness_center, color: color),
       title: Text(p.name, style: _tileTitle),
       subtitle: _muscleSummary(p),
       onTap: () => Navigator.pop(context, p.toExercise()),
@@ -598,8 +620,10 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         for (final region in BodyRegion.values) ...[
           const SizedBox(height: 12),
           Text(region.label,
-              style: const TextStyle(
-                  color: kMuted, fontSize: 13, fontWeight: FontWeight.w700)),
+              style: TextStyle(
+                  color: asText(regionColor(region)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
           Wrap(
             spacing: 8,
             runSpacing: 4,

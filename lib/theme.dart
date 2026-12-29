@@ -17,15 +17,20 @@ const kMuted = Color(0xFFA3AFBD); // less important text
 
 /// Each body area has its own color, always shown next to the name. The set is
 /// checked to stay distinguishable for color-blind people.
-Color areaColor(MuscleGroup? muscle, {Color orElse = kMuted}) => switch (muscle?.region) {
+Color areaColor(MuscleGroup? muscle, {Color orElse = kMuted}) =>
+    muscle == null ? orElse : regionColor(muscle.region);
+
+Color regionColor(BodyRegion region) => switch (region) {
       BodyRegion.chest => const Color(0xFF3987E5),
       BodyRegion.back => const Color(0xFF199E70),
       BodyRegion.shoulders => const Color(0xFFD95926),
       BodyRegion.arms => const Color(0xFFC98500),
       BodyRegion.core => const Color(0xFF9085E9),
       BodyRegion.legs => const Color(0xFFD55181),
-      null => orElse,
     };
+
+/// A lighter version of [color] that is easy to read as text.
+Color asText(Color color) => Color.lerp(color, Colors.white, 0.4)!;
 
 /// The calendar color for each type of workout. Any two are checked to be easy
 /// to tell apart, also for color-blind people, so re-check them all if you
