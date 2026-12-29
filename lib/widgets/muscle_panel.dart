@@ -428,14 +428,16 @@ class _MusclePanelState extends State<MusclePanel> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final (m, label) in chips)
                   ActionChip(
                     label: Text(label),
                     backgroundColor: kLine,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     onPressed: () => _openMuscle(m),
                   ),
               ],
