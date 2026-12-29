@@ -278,6 +278,9 @@ class Duel {
       DateTime? day(Object? text) =>
           text == null ? null : DateTime.parse(text as String);
       final goal = m['goal'] as String?;
+      final target = (m['target'] as num?)?.toDouble() ?? 0;
+      // It can come from someone else, and this couldn't be shown.
+      if (!target.isFinite) return null;
       final duel = Duel(
         id: id,
         people: (m['people'] as List).cast<String>().toList(),
@@ -288,7 +291,7 @@ class Duel {
         spinner: m['spinner'] as String,
         round: (m['round'] as num).toInt(),
         goal: goal == null ? null : WeeklyGoal.values.byName(goal),
-        target: (m['target'] as num?)?.toDouble() ?? 0,
+        target: target,
         start: day(m['start']),
         end: day(m['end']),
         until: m['until'] as DateTime?,

@@ -10,6 +10,10 @@ service cloud.firestore {
     function isName(name) {
       return name is string && name.size() > 0 && name.size() <= 30;
     }
+    // Leaves out infinity and other numbers that would break a friend's screen.
+    function isAmount(n) {
+      return n is number && n >= 0 && n < 1000000000;
+    }
     // Two people share one friendship, named after both.
     function areFriends(other) {
       let id = me() < other ? me() + '_' + other : other + '_' + me();
@@ -24,7 +28,12 @@ service cloud.firestore {
     // What friends can see of someone's log. It leaves out body weight and water.
     match /sharedWorkouts/{uid}/days/{day} {
       allow read: if request.auth != null && (me() == uid || areFriends(uid));
-      allow write: if request.auth != null && me() == uid;
+      allow delete: if request.auth != null && me() == uid;
+      allow create, update: if request.auth != null && me() == uid
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['exercises'])
+        && request.resource.data.exercises is list
+        && request.resource.data.exercises.size() <= 100;
     }
 
     // Finds the person behind a friend code. The codes can't be listed.
@@ -82,7 +91,8 @@ service cloud.firestore {
           && id == d.people[0] + '_' + d.people[1]
           && me() in d.people && areFriends(other(d.people))
           && d.spinner == other(d.people) && d.round == 0
-          && d.names.keys().hasOnly(d.people) && isName(d.names[me()])
+          && d.names.keys().hasOnly(d.people)
+          && isName(d.names[d.people[0]]) && isName(d.names[d.people[1]])
           && d.scores == {} && d.wins == {};
       }
       // 1 if this person won the week in the saved duel, or else 0. Giving up
@@ -120,11 +130,11 @@ service cloud.firestore {
           && (old.round == 0 || request.time >= old.until || 'gaveUp' in old)
           && d.round == old.round + 1
           && d.goal is string && d.goal.size() <= 20
-          && d.target is number && d.target > 0
+          && isAmount(d.target) && d.target > 0
           && d.start.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
           && d.end.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
           && d.until > request.time && d.until < request.time + duration.value(8, 'd')
-          && d.scores.keys().hasOnly([me()]) && d.scores[me()] is number
+          && d.scores.keys().hasOnly([me()]) && isAmount(d.scores[me()])
           && d.wins.keys().hasOnly(old.people)
           && d.wins.get(old.people[0], 0) == old.wins.get(old.people[0], 0) + won(old, old.people[0])
           && d.wins.get(old.people[1], 0) == old.wins.get(old.people[1], 0) + won(old, old.people[1]);
@@ -145,7 +155,7 @@ service cloud.firestore {
           && d.names.diff(old.names).affectedKeys().hasOnly([me()])
           && d.scores.diff(old.scores).affectedKeys().hasOnly([me()])
           && isName(d.names[me()])
-          && (!(me() in d.scores) || (old.round > 0 && d.scores[me()] is number));
+          && (!(me() in d.scores) || (old.round > 0 && isAmount(d.scores[me()])));
       }
       allow read: if request.auth != null && me() in resource.data.people;
       allow create: if request.auth != null && isInvitation();
