@@ -765,7 +765,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
             ],
           ),
         ),
-        if (exercise.note == null)
+        // Exercises with sets have it below, next to their options.
+        if (exercise.note == null && exercise.isTimed)
           IconButton(
             icon: const Icon(Icons.note_add_outlined, color: kMuted),
             tooltip: 'Add note',
@@ -880,6 +881,15 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 (v) => exercise.bodyweight = v),
             toggle('Left / right', exercise.unilateral,
                 (v) => exercise.unilateral = v),
+            if (exercise.note == null)
+              ActionChip(
+                avatar: const Icon(Icons.note_add_outlined,
+                    size: 18, color: kBlue),
+                label: const Text('Add note'),
+                labelStyle: const TextStyle(
+                    color: kBlue, fontWeight: FontWeight.w600),
+                onPressed: _editNote,
+              ),
             if (usesPlates(exercise))
               ActionChip(
                 avatar: const Icon(Icons.calculate, size: 18, color: kBlue),

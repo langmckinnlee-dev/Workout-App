@@ -274,7 +274,7 @@ void main() {
   testWidgets('a note comes back the next time', (tester) async {
     logBench();
     await open(tester, WorkoutPage(date: today));
-    await tester.tap(find.byTooltip('Add note'));
+    await tester.tap(find.text('Add note'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Seat on 4 ');
     await tester.tap(find.text('Save'));
