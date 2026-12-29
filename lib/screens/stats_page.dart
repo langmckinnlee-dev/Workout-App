@@ -5,6 +5,7 @@ import '../data/friends_store.dart';
 import '../models/duel.dart';
 import '../models/fun_fact.dart';
 import '../models/streak.dart';
+import '../models/suggestion.dart';
 import '../models/workout.dart';
 import '../theme.dart';
 import '../widgets/goal_wheel.dart';
@@ -110,6 +111,7 @@ class _StatsPageState extends State<StatsPage> {
     final volume = store.volumeFor(today);
     final cardio = cardioSeconds(exercises);
     final past = store.workoutDays();
+    final suggestion = started ? null : suggestWorkout(store.workouts, today);
 
     return Container(
       padding: const EdgeInsets.all(22),
@@ -147,6 +149,25 @@ class _StatsPageState extends State<StatsPage> {
                     : 'Last workout: ${shortDate(past.first)}',
             style: const TextStyle(fontSize: 15),
           ),
+          if (!started && suggestion != null) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Icon(Icons.lightbulb, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    suggestion.type == null
+                        ? 'Your muscles are still tired. Rest, or do some '
+                            'easy cardio.'
+                        : 'Rested and ready: ${suggestion.type!.label}',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
           FilledButton.icon(
             style: FilledButton.styleFrom(
