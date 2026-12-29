@@ -43,8 +43,34 @@ bool _isCardio(String exerciseName) {
   return _cardio.hasMatch(name) && !_notCardio.hasMatch(name);
 }
 
-/// What kind of workout it was, e.g. "Push", "Chest & Back" or "Legs + Abs".
-String workoutType(List<Exercise> exercises) {
+/// The kinds of workout. Each has its own color in the calendar (theme.dart).
+enum WorkoutType {
+  push('Push'),
+  pull('Pull'),
+  legs('Legs'),
+  lower('Lower'),
+  upper('Upper'),
+  chestAndBack('Chest & Back'),
+  arms('Arms'),
+  fullBody('Full body'),
+  abs('Abs'),
+  cardio('Cardio'),
+
+  /// None of the exercises were recognised.
+  other('Workout');
+
+  const WorkoutType(this.label);
+
+  final String label;
+}
+
+/// e.g. "Push" or "Legs + Abs"
+String typeLabel(List<WorkoutType> types) =>
+    types.map((t) => t.label).join(' + ');
+
+/// What kind of workout it was. Usually one type, but a leg day with abs is
+/// both. The main one comes first.
+List<WorkoutType> workoutTypes(List<Exercise> exercises) {
   final anySets = exercises.any((e) => e.sets.isNotEmpty);
   var push = 0, pull = 0, legs = 0;
   var sideDelts = 0, lowerBack = 0; // these fit in with more than one type
@@ -105,7 +131,6 @@ String workoutType(List<Exercise> exercises) {
   final hasPush = enough(push, [push, pull, legs]);
   final hasPull = enough(pull, [push, pull, legs]);
   final hasLegs = enough(legs, [push, pull, legs]);
-  final legsName = backWithLegs ? 'Lower' : 'Legs';
 
   bool has(BodyRegion region) => enough(byRegion[region]!, byRegion.values);
   final onlyArms = byRegion[BodyRegion.arms]! > 0 &&
@@ -115,22 +140,22 @@ String workoutType(List<Exercise> exercises) {
       !has(BodyRegion.shoulders) &&
       !has(BodyRegion.arms);
 
-  final parts = [
+  final types = [
     if (onlyArms)
-      'Arms'
+      WorkoutType.arms
     else if (hasPush && hasPull && hasLegs)
-      'Full body'
+      WorkoutType.fullBody
     else if (hasPush && hasPull)
-      chestAndBack ? 'Chest & Back' : 'Upper'
+      chestAndBack ? WorkoutType.chestAndBack : WorkoutType.upper
     else ...[
-      if (hasPush) 'Push',
-      if (hasPull) 'Pull',
-      if (hasLegs) legsName,
+      if (hasPush) WorkoutType.push,
+      if (hasPull) WorkoutType.pull,
+      if (hasLegs) backWithLegs ? WorkoutType.lower : WorkoutType.legs,
     ],
-    if (abs) 'Abs',
-    if (cardio) 'Cardio',
+    if (abs) WorkoutType.abs,
+    if (cardio) WorkoutType.cardio,
   ];
-  return parts.isEmpty ? 'Workout' : parts.join(' + ');
+  return types.isEmpty ? const [WorkoutType.other] : types;
 }
 
 /// The heaviest set of a compound lift, e.g. "Back Squat · 225 lb × 5", or

@@ -13,7 +13,7 @@ Exercise _lift(String name, {int sets = 3, double weight = 100, int reps = 8}) {
 }
 
 String _type(List<String> names) =>
-    workoutType([for (final n in names) _lift(n)]);
+    typeLabel(workoutTypes([for (final n in names) _lift(n)]));
 
 void main() {
   test('names the type of workout', () {
@@ -49,16 +49,16 @@ void main() {
 
   test('a few sets of something else do not change the type', () {
     expect(
-        workoutType([
+        workoutTypes([
           _lift('Bench Press', sets: 5),
           _lift('Overhead Press', sets: 5),
           _lift('Face Pull', sets: 3),
         ]),
-        'Push');
+        [WorkoutType.push]);
   });
 
   test('works before any set is logged', () {
-    expect(workoutType([_lift('Back Squat', sets: 0)]), 'Legs');
+    expect(workoutTypes([_lift('Back Squat', sets: 0)]), [WorkoutType.legs]);
   });
 
   group('the top compound set', () {

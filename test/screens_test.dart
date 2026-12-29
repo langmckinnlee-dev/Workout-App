@@ -56,8 +56,9 @@ void main() {
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
     expect(find.text('lifted this month'), findsOneWidget);
-    expect(find.text('Push'), findsOneWidget);
+    expect(find.text('Push'), findsNWidgets(2)); // the legend and the list
     expect(find.text('Bench Press · 135 lb × 10'), findsOneWidget);
+    expect(find.bySemanticsLabel('${shortDate(today)}, Push'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();

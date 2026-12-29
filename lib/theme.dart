@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models/muscle_group.dart';
+import 'models/workout_summary.dart';
 
 // App colors. Change these to re-color the whole app.
 const kBlue = Colors.lightBlueAccent; // buttons and anything you can tap
@@ -25,6 +26,27 @@ Color areaColor(MuscleGroup? muscle, {Color orElse = kMuted}) => switch (muscle?
       BodyRegion.legs => const Color(0xFFD55181),
       null => orElse,
     };
+
+/// The calendar color for each type of workout. Any two are checked to be easy
+/// to tell apart, also for color-blind people, so re-check them all if you
+/// change one.
+Color typeColor(WorkoutType type) => switch (type) {
+      WorkoutType.push => const Color(0xFF1984FB),
+      WorkoutType.pull => const Color(0xFF4EB86B),
+      WorkoutType.legs => const Color(0xFFFF7D18),
+      WorkoutType.lower => const Color(0xFFA4776C),
+      WorkoutType.upper => const Color(0xFF62DAFF),
+      WorkoutType.chestAndBack => const Color(0xFFE382CD),
+      WorkoutType.arms => const Color(0xFFECCD48),
+      WorkoutType.fullBody => const Color(0xFFF5F5F5),
+      WorkoutType.abs => const Color(0xFF8948C0),
+      WorkoutType.cardio => const Color(0xFFD40D14),
+      WorkoutType.other => const Color(0xFF7F8B98),
+    };
+
+/// Black or white, whichever is easier to read on [background].
+Color textOn(Color background) =>
+    background.computeLuminance() > 0.18 ? Colors.black : Colors.white;
 
 ThemeData buildAppTheme() {
   final buttonShape =

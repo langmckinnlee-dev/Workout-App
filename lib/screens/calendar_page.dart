@@ -54,7 +54,15 @@ class _CalendarPageState extends State<CalendarPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
-                Panel(child: _monthGrid(store)),
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _monthGrid(store),
+                      if (days.isNotEmpty) _legend(store, days),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 14),
                 Panel(
                   child: Row(
@@ -149,60 +157,111 @@ class _CalendarPageState extends State<CalendarPage> {
     );
   }
 
-  /// A filled circle means there was a workout. Today has a blue ring.
-  Widget _dayCell(AppStore store, DateTime day, DateTime today) {
-    final trained = store.hasWorkout(day);
-    final isToday = day == today;
+  /// The colors used this month and what they mean.
+  Widget _legend(AppStore store, List<DateTime> days) {
+    final used = {
+      for (final day in days) ...workoutTypes(store.exercisesFor(day)),
+    };
     return Padding(
-      padding: const EdgeInsets.all(3),
-      child: Material(
-        color: trained ? kGreen : Colors.transparent,
-        shape: CircleBorder(
-          side: isToday
-              ? const BorderSide(color: kBlue, width: 3)
-              : BorderSide.none,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _openDay(day),
-          child: Center(
+      padding: const EdgeInsets.only(top: 14),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        children: [
+          for (final type in WorkoutType.values)
+            if (used.contains(type))
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                        color: typeColor(type), shape: BoxShape.circle),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(type.label, style: const TextStyle(fontSize: 13)),
+                ],
+              ),
+        ],
+      ),
+    );
+  }
+
+  /// A filled circle means there was a workout. Today has a white ring.
+  Widget _dayCell(AppStore store, DateTime day, DateTime today) {
+    final types = store.hasWorkout(day)
+        ? workoutTypes(store.exercisesFor(day))
+        : const <WorkoutType>[];
+    final isToday = day == today;
+    final cell = Semantics(
+      button: true,
+      label: [shortDate(day), if (types.isNotEmpty) typeLabel(types)]
+          .join(', '),
+      excludeSemantics: true,
+      onTap: () => _openDay(day),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => _openDay(day),
+        child: Container(
+          margin: const EdgeInsets.all(1),
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isToday ? Colors.white : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: _TypeMark(
+            types,
+            shape: const CircleBorder(),
+            dotSize: 11,
             child: Text(
               '${day.day}',
-              semanticsLabel: '${shortDate(day)}${trained ? ', workout' : ''}',
               style: TextStyle(
                 fontSize: 15,
-                color: trained
-                    ? Colors.black
+                color: types.isNotEmpty
+                    ? textOn(typeColor(types.first))
                     : (day.isAfter(today) ? kMuted : Colors.white),
-                fontWeight:
-                    trained || isToday ? FontWeight.w800 : FontWeight.w500,
+                fontWeight: types.isNotEmpty || isToday
+                    ? FontWeight.w800
+                    : FontWeight.w500,
               ),
             ),
           ),
         ),
       ),
     );
+    return types.isEmpty
+        ? cell
+        : Tooltip(
+            message: typeLabel(types), excludeFromSemantics: true, child: cell);
   }
 
   Widget _workoutRow(AppStore store, DateTime day) {
     final exercises = store.exercisesFor(day);
+    final types = workoutTypes(exercises);
     final topSet = topCompoundSet(exercises);
     return Panel(
       padding: const EdgeInsets.all(14),
       onTap: () => _openDay(day),
       child: Row(
         children: [
-          Container(
-            width: 50,
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: kSurfaceHigh,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              '${day.day}',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          SizedBox.square(
+            dimension: 50,
+            child: _TypeMark(
+              types,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              child: Text(
+                '${day.day}',
+                style: TextStyle(
+                  color: textOn(typeColor(types.first)),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -211,7 +270,7 @@ class _CalendarPageState extends State<CalendarPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  workoutType(exercises),
+                  typeLabel(types),
                   style: const TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w800),
                 ),
@@ -233,4 +292,55 @@ class _CalendarPageState extends State<CalendarPage> {
       ),
     );
   }
+}
+
+/// A shape in the color of the main workout type. Any other types are small dots
+/// on the bottom edge, clear of the number.
+class _TypeMark extends StatelessWidget {
+  const _TypeMark(
+    this.types, {
+    required this.shape,
+    required this.child,
+    this.dotSize = 15,
+  });
+
+  final List<WorkoutType> types;
+  final ShapeBorder shape;
+  final Widget child;
+  final double dotSize;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: types.isEmpty ? null : typeColor(types.first),
+              shape: shape,
+            ),
+            child: Center(child: child),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: -dotSize / 2,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final type in types.skip(1))
+                  Container(
+                    width: dotSize,
+                    height: dotSize,
+                    decoration: BoxDecoration(
+                      color: typeColor(type),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: kSurface, width: 1.5),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
 }
