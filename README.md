@@ -7,6 +7,8 @@ with Flutter and Firebase.
 
 - Log exercises, sets, weight and reps, with left and right sides tracked
   separately for unilateral lifts
+- New sets are filled in with last time's numbers, and saved sets can be edited
+- A progress chart for every exercise, and a celebration for personal bests
 - Pick from preset exercises or create your own and choose the muscles worked
 - Front and back body heatmap of 20 muscles for today, the last 7 days, the last
   30 days or all time, plus an estimate of how rested each muscle is

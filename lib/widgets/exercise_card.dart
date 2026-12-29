@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import 'cardio_log.dart';
+import 'celebration.dart';
 import 'confirm_dialog.dart';
 import 'muscle_sheet.dart';
 import 'set_fields.dart';
@@ -224,6 +225,26 @@ class _ExerciseCardState extends State<ExerciseCard> {
     if (ok) delete();
   }
 
+  /// Celebrates if one of [sets] beats the best so far. Not the first time an
+  /// exercise is done, because then every heavier set would be a new best.
+  void _celebrateBest(List<SetEntry> sets) {
+    final old = widget.best;
+    final top = heaviest(sets);
+    if (widget.last == null || old == null || top == null) return;
+    final pounds = top.weight - old.weight;
+    final reps = top.reps - old.reps;
+    if (pounds < 0 || (pounds == 0 && reps <= 0)) return;
+    celebrate(
+      context,
+      title: 'New personal best!',
+      message:
+          '${exercise.name}: ${exercise.loadText(top.weight)} × ${top.reps}',
+      extra: pounds > 0
+          ? '+${formatWeight(double.parse(pounds.toStringAsFixed(2)))} lb'
+          : '+$reps rep${reps == 1 ? '' : 's'}',
+    );
+  }
+
   /// Saves the sets in [_toSave]. The others stay on the card.
   void _save() {
     final saved = <SetDraft>[];
@@ -275,6 +296,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       }
     }
 
+    _celebrateBest(sets);
     setState(() {
       exercise.sets.addAll(sets);
       _drafts.removeWhere(saved.contains);
@@ -464,12 +486,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
                         ),
                       ),
                     ),
-                    if (isBest)
-                      const Tooltip(
-                        message: 'Personal best',
-                        child:
-                            Icon(Icons.emoji_events, color: kOrange, size: 22),
-                      ),
                   ],
                 ),
                 Row(
@@ -488,7 +504,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
                         ),
                       ),
                     ),
+                    if (isBest)
+                      const Tooltip(
+                        message: 'Personal best',
+                        child:
+                            Icon(Icons.emoji_events, color: kOrange, size: 22),
+                      ),
                     if (s.setSeconds != null) ...[
+                      const SizedBox(width: 8),
                       const Icon(Icons.timer_outlined, size: 14, color: kMuted),
                       const SizedBox(width: 4),
                       Text(

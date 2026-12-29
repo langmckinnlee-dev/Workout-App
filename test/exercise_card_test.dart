@@ -286,6 +286,72 @@ void main() {
         [(135, 8), (145, 6), (145, 5)]);
   });
 
+  Future<void> pickResult(
+      WidgetTester tester, String name, String from, String to) async {
+    await tapInCard(tester, name, find.text(from).last);
+    await tester.tap(find.text(to).last);
+    await tester.pumpAndSettle();
+  }
+
+  group('a new personal best', () {
+    Future<void> save(WidgetTester tester, List<String> values) async {
+      await typeSet(tester, 'Bench', values);
+      await tester.tap(inCard('Bench', find.text('Save')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('is celebrated, then the message goes away', (tester) async {
+      await open(tester, [Exercise('Bench')], past: lastWeek);
+      await save(tester, ['150', '5']);
+      expect(find.text('New personal best!'), findsOneWidget);
+      expect(find.text('Bench: 150 lb × 5'), findsOneWidget);
+      expect(find.text('+5 lb'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('New personal best!'), findsNothing);
+    });
+
+    testWidgets('can be more reps, but not the same again', (tester) async {
+      await open(tester, [Exercise('Bench')], past: lastWeek);
+      await save(tester, ['145', '6']);
+      expect(find.text('New personal best!'), findsNothing);
+      await save(tester, ['145', '8']);
+      expect(find.text('+2 reps'), findsOneWidget);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('is not celebrated the first time or for a failed attempt',
+        (tester) async {
+      await open(tester, [Exercise('Bench')]);
+      await save(tester, ['135', '5']);
+      await save(tester, ['145', '5']);
+      expect(find.text('New personal best!'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      drafts.clear();
+      await open(tester, [Exercise('Bench')], past: lastWeek);
+      await typeSet(tester, 'Bench', ['225', '']);
+      await pickResult(tester, 'Bench', 'Done', 'Failed attempt');
+      await tester.tap(inCard('Bench', find.text('Save')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('New personal best!'), findsNothing);
+    });
+
+    testWidgets('has no confetti when animations are turned off',
+        (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await open(tester, [Exercise('Bench')], past: lastWeek);
+      await save(tester, ['150', '5']);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('New personal best!'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('New personal best!'), findsNothing);
+    });
+  });
+
   testWidgets('filled-in sets follow the equipment', (tester) async {
     final exercises = [Exercise('Bench')];
     await open(tester, exercises, past: lastWeek);
@@ -319,13 +385,6 @@ void main() {
     expect(find.text('Fill in every box in the set, then save.'),
         findsOneWidget);
   });
-
-  Future<void> pickResult(
-      WidgetTester tester, String name, String from, String to) async {
-    await tapInCard(tester, name, find.text(from).last);
-    await tester.tap(find.text(to).last);
-    await tester.pumpAndSettle();
-  }
 
   testWidgets('a failed attempt saves with only a weight', (tester) async {
     final exercises = [Exercise('Bench')];
