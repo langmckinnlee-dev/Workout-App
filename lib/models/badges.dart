@@ -133,7 +133,7 @@ enum _Count {
 /// Something to reach. [value] is how far the user is.
 class WorkoutBadge {
   const WorkoutBadge._(this.group, this._count, this.title, this.target,
-      this.task, this.level, this.value);
+      this.task, this.level, this.value, this.legends, this.again);
 
   final BadgeGroup group;
   final _Count _count;
@@ -145,13 +145,23 @@ class WorkoutBadge {
   final BadgeLevel level;
   final double value;
 
+  /// How often every badge of the group was earned.
+  final int legends;
+
+  /// The [value] since the last time that happened. The same if it never did.
+  final double again;
+
   bool get isEarned => value >= target;
+  bool get isEarnedAgain => again >= target;
   double get progress => (value / target).clamp(0, 1);
 
   /// "37 of 50", or null if it's either done or not.
-  String? get progressText {
+  String? get progressText => _progressText(value);
+  String? get againText => _progressText(again);
+
+  String? _progressText(double value) {
     if (_count.isRatio || target % 1 != 0) {
-      return '${(progress * 100).floor()}%';
+      return '${((value / target).clamp(0, 1) * 100).floor()}%';
     }
     return target == 1
         ? null
@@ -455,16 +465,25 @@ int _sameSets(List<SetEntry> sets) {
   return most;
 }
 
-/// How far the user is with everything that is counted.
-List<double> _countAll(Map<DateTime, List<Exercise>> workouts,
-    Map<DateTime, double> bodyWeights) {
+/// How far the user is with everything that is counted, day by day.
+class _Counter {
+  _Counter(this.bodyWeights, this.weighed);
+
+  final Map<DateTime, double> bodyWeights;
+
+  /// The days of [bodyWeights], sorted.
+  final List<DateTime> weighed;
+
+  /// For each [_Count]. They never go down.
   final totals = List.filled(_Count.values.length, 0.0);
   void add(_Count count, [num n = 1]) => totals[count.index] += n;
   void most(_Count count, num n) {
     if (n > totals[count.index]) totals[count.index] = n.toDouble();
   }
 
-  final weighed = bodyWeights.keys.toList()..sort();
+  bool hasAll(BadgeGroup group) => _badges[group]!
+      .every((b) => totals[b.$1.index] >= b.$3);
+
   double? bodyWeightOn(DateTime day) {
     final before = weighed.lastWhere((d) => !d.isAfter(day),
         orElse: () => weighed.first);
@@ -485,8 +504,8 @@ List<double> _countAll(Map<DateTime, List<Exercise>> workouts,
   final weekTypes = <_Count>{}, weekCardio = <_Count>{};
   final weekRegions = <BodyRegion>{};
 
-  for (final day in workouts.keys.toList()..sort()) {
-    final exercises = workouts[day]!;
+  /// Adds a day, which has to be later than the ones before.
+  void addDay(DateTime day, List<Exercise> exercises) {
     void rememberFailed(Exercise e) {
       for (final s in e.sets) {
         if (s.outcome == SetOutcome.missed && !s.hasReps && s.weight > 0) {
@@ -501,18 +520,18 @@ List<double> _countAll(Map<DateTime, List<Exercise>> workouts,
       // Failed attempts are remembered, even if nothing else was done.
       e.isDone ? done.add(e) : rememberFailed(e);
     }
-    if (done.isEmpty) continue;
+    if (done.isEmpty) return;
 
     // ---- The day ----
     add(_Count.days);
-    if (lastDay != null && daysBetween(lastDay, day) > 14) {
+    if (lastDay case final last? when daysBetween(last, day) > 14) {
       add(_Count.comebacks);
     }
-    firstDay ??= day;
     lastDay = day;
-    most(_Count.daysSinceFirst, daysBetween(firstDay, day));
+    most(_Count.daysSinceFirst, daysBetween(firstDay ??= day, day));
     if (weekStart(day) case final start when start != week) {
-      weeks = week != null && daysBetween(week, start) == 7 ? weeks + 1 : 1;
+      final last = week;
+      weeks = last != null && daysBetween(last, start) == 7 ? weeks + 1 : 1;
       most(_Count.weeksInARow, weeks);
       week = start;
       weekTypes.clear();
@@ -521,7 +540,8 @@ List<double> _countAll(Map<DateTime, List<Exercise>> workouts,
     }
     weekdays.add(day.weekday);
     seasons.add(day.month % 12 ~/ 3);
-    (monthsIn[day.year] ??= {}).add(day.month);
+    final months = (monthsIn[day.year] ??= {})..add(day.month);
+    most(_Count.monthsInYear, months.length);
     if (day.month == 1 && day.day == 1) add(_Count.newYear);
     if (day.month == 10 && day.day == 31) add(_Count.halloween);
     if (day.weekday == DateTime.friday && day.day == 13) add(_Count.friday13);
@@ -656,8 +676,16 @@ List<double> _countAll(Map<DateTime, List<Exercise>> workouts,
 
     // ---- What the day adds up to ----
     for (final name in dayNames) {
-      names.update(name, (n) => n + 1, ifAbsent: () => 1);
+      most(_Count.daysOfOneExercise,
+          names.update(name, (n) => n + 1, ifAbsent: () => 1));
     }
+    most(_Count.exercises, names.length);
+    most(_Count.equipment, equipment.length);
+    most(_Count.notes, notes.length);
+    most(_Count.muscles, muscles.length);
+    most(_Count.weekdays, weekdays.length);
+    most(_Count.weekends, weekends.length);
+    most(_Count.seasons, seasons.length);
     most(_Count.exercisesInDay, dayNames.length);
     most(_Count.setsInDay, daySets);
     most(_Count.regionsInWeek, weekRegions.length);
@@ -710,42 +738,62 @@ List<double> _countAll(Map<DateTime, List<Exercise>> workouts,
     }
     add(_Count.records, records);
     most(_Count.recordsInDay, records);
-  }
 
-  most(_Count.exercises, names.length);
-  most(_Count.daysOfOneExercise, names.values.fold(0, math.max));
-  most(_Count.equipment, equipment.length);
-  most(_Count.notes, notes.length);
-  most(_Count.muscles, muscles.length);
-  most(_Count.weekdays, weekdays.length);
-  most(_Count.weekends, weekends.length);
-  most(_Count.seasons, seasons.length);
-  for (final months in monthsIn.values) {
-    most(_Count.monthsInYear, months.length);
+    final three = [
+      for (final lift in const [_Count.bench, _Count.squat, _Count.deadlift])
+        totals[lift.index],
+    ];
+    most(_Count.bigThree, three.where((w) => w > 0).length);
+    // Two lifts alone don't make a total.
+    if (!three.contains(0)) {
+      most(_Count.bigThreeTotal, three.reduce((a, b) => a + b));
+    }
   }
-  final three = [
-    for (final lift in [_Count.bench, _Count.squat, _Count.deadlift])
-      totals[lift.index],
-  ];
-  most(_Count.bigThree, three.where((w) => w > 0).length);
-  // Two lifts alone don't make a total.
-  if (!three.contains(0)) {
-    most(_Count.bigThreeTotal, three.reduce((a, b) => a + b));
-  }
-  return totals;
 }
 
 /// Every badge, worked out from the log. They can be lost again only by
 /// deleting workouts. [bodyWeights] is what the user weighed and when.
 List<WorkoutBadge> badgesFor(Map<DateTime, List<Exercise>> workouts,
     {Map<DateTime, double> bodyWeights = const {}}) {
-  final totals = _countAll(workouts, bodyWeights);
-  return [
-    for (final MapEntry(key: group, value: all) in _badges.entries)
-      for (final (count, title, target, task, level) in all)
-        WorkoutBadge._(
-            group, count, title, target, task, level, totals[count.index]),
-  ];
+  final days = workouts.keys.toList()..sort();
+  final weighed = bodyWeights.keys.toList()..sort();
+  _Counter newCounter() => _Counter(bodyWeights, weighed);
+  final ever = newCounter();
+  // After which day every badge of a group was earned. Most never are.
+  final legendAfter = <BadgeGroup, int>{};
+  for (final (i, day) in days.indexed) {
+    ever.addDay(day, workouts[day]!);
+    for (final group in BadgeGroup.values) {
+      if (!legendAfter.containsKey(group) && ever.hasAll(group)) {
+        legendAfter[group] = i;
+      }
+    }
+  }
+
+  /// Counts from zero again whenever all badges of [group] are earned.
+  (int, _Counter) rounds(BadgeGroup group) {
+    final first = legendAfter[group];
+    if (first == null) return (0, ever);
+    var legends = 1;
+    var counter = newCounter();
+    for (final day in days.skip(first + 1)) {
+      counter.addDay(day, workouts[day]!);
+      if (!counter.hasAll(group)) continue;
+      legends++;
+      counter = newCounter();
+    }
+    return (legends, counter);
+  }
+
+  final badges = <WorkoutBadge>[];
+  for (final MapEntry(key: group, value: all) in _badges.entries) {
+    final (legends, now) = rounds(group);
+    for (final (count, title, target, task, level) in all) {
+      badges.add(WorkoutBadge._(group, count, title, target, task, level,
+          ever.totals[count.index], legends, now.totals[count.index]));
+    }
+  }
+  return badges;
 }
 
 /// The one that is closest, or null if all are earned.
@@ -767,7 +815,7 @@ enum TrophyColor {
   ruby('Ruby'),
   platinum('Platinum'),
   diamond('Diamond'),
-  pinkDiamond('Pink diamond');
+  legend('Legend');
 
   const TrophyColor(this.label);
 
@@ -788,6 +836,14 @@ class Trophy {
   final List<WorkoutBadge> badges;
   final int earned;
 
+  /// How often it became a [TrophyColor.legend]. Every time after the first one
+  /// is worth a crown.
+  int get legends => badges.first.legends;
+  int get crowns => math.max(0, legends - 1);
+
+  /// How many badges were earned again since the last time.
+  int get earnedAgain => badges.where((b) => b.isEarnedAgain).length;
+
   int needed(TrophyColor color) => color.badgesNeeded(badges.length);
   bool has(TrophyColor color) => earned >= needed(color);
 
@@ -804,3 +860,17 @@ List<Trophy> trophiesFor(List<WorkoutBadge> badges) => [
       for (final group in BadgeGroup.values)
         Trophy(group, [for (final b in badges) if (b.group == group) b]),
     ];
+
+/// 4 is "IV". From 4,000 on, it only gets more Ms.
+String romanNumeral(int number) {
+  const parts = [
+    (1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'), (100, 'C'), (90, 'XC'),
+    (50, 'L'), (40, 'XL'), (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I'),
+  ];
+  final text = StringBuffer();
+  for (final (value, letters) in parts) {
+    text.write(letters * (number ~/ value));
+    number %= value;
+  }
+  return '$text';
+}

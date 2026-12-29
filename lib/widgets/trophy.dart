@@ -19,7 +19,7 @@ TrophyShades trophyShades(TrophyColor color) {
     TrophyColor.ruby => (0xFFFF98A4, 0xFFDC1838, 0xFF6C0618),
     TrophyColor.platinum => (0xFFFFFFFF, 0xFFDCD2F2, 0xFF8878B0),
     TrophyColor.diamond => (0xFFFFFFFF, 0xFF86E6FF, 0xFF2394C6),
-    TrophyColor.pinkDiamond => (0xFFFFE8F6, 0xFFFF70C4, 0xFFAA1874),
+    TrophyColor.legend => (0xFFE3B0FF, 0xFF9A2EF0, 0xFF430A80),
   };
   return (light: Color(light), main: Color(main), dark: Color(dark));
 }
@@ -29,7 +29,7 @@ bool _isGem(TrophyColor color) => switch (color) {
       TrophyColor.sapphire ||
       TrophyColor.ruby ||
       TrophyColor.diamond ||
-      TrophyColor.pinkDiamond =>
+      TrophyColor.legend =>
         true,
       _ => false,
     };
@@ -64,25 +64,124 @@ class _PressedIcon extends StatelessWidget {
 
 /// A cup with an icon on it. Without a [color] it is only a dark shape.
 class TrophyCup extends StatelessWidget {
-  const TrophyCup(this.icon, {super.key, this.color, this.size = 88});
+  const TrophyCup(this.icon,
+      {super.key, this.color, this.crowns = 0, this.size = 88});
 
   final IconData icon;
   final TrophyColor? color;
+
+  /// The number on its crown, which sticks out at the top. No crown for 0.
+  final int crowns;
   final double size;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
         dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _CupPainter(color),
+              child: Align(
+                alignment: const Alignment(0, -0.33),
+                child: color == null
+                    ? Icon(icon, size: size * 0.18, color: kMuted)
+                    : _PressedIcon(icon, trophyShades(color!),
+                        size: size * 0.18),
+              ),
+            ),
+            if (crowns > 0)
+              Positioned(
+                left: size * 0.24,
+                top: size * -0.16,
+                width: size * 0.52,
+                height: size * 0.32,
+                child: _Crown(crowns),
+              ),
+          ],
+        ),
+      );
+}
+
+/// A golden crown with a Roman numeral on it.
+class _Crown extends StatelessWidget {
+  const _Crown(this.number);
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
         child: CustomPaint(
-          painter: _CupPainter(color),
-          child: Align(
-            alignment: const Alignment(0, -0.33),
-            child: color == null
-                ? Icon(icon, size: size * 0.18, color: kMuted)
-                : _PressedIcon(icon, trophyShades(color!), size: size * 0.18),
+          painter: const _CrownPainter(),
+          child: LayoutBuilder(
+            builder: (context, box) => Padding(
+              padding: EdgeInsets.fromLTRB(
+                  box.maxWidth * 0.16,
+                  box.maxHeight * 0.5,
+                  box.maxWidth * 0.16,
+                  box.maxHeight * 0.1),
+              child: FittedBox(
+                child: Text(romanNumeral(number),
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(
+                        color: Color(0xFF4A2A00),
+                        height: 1,
+                        fontWeight: FontWeight.w900)),
+              ),
+            ),
           ),
         ),
       );
+}
+
+class _CrownPainter extends CustomPainter {
+  const _CrownPainter();
+
+  // Everything is drawn on 52 by 32.
+  static final _shape = Path()
+    ..moveTo(6, 28)
+    ..lineTo(2, 8)
+    ..lineTo(14, 16)
+    ..lineTo(26, 3)
+    ..lineTo(38, 16)
+    ..lineTo(50, 8)
+    ..lineTo(46, 28)
+    ..quadraticBezierTo(26, 34, 6, 28)
+    ..close();
+  static const _tips = [Offset(2.5, 7), Offset(26, 3), Offset(49.5, 7)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 52, size.height / 32);
+    final (:light, :main, :dark) = trophyShades(TrophyColor.gold);
+    const box = Rect.fromLTWH(0, 0, 52, 32);
+    canvas
+      ..drawPath(_shape.shift(const Offset(0.6, 1.4)),
+          Paint()..color = const Color(0x80000000))
+      ..drawPath(
+          _shape,
+          Paint()
+            ..shader = LinearGradient(
+              colors: [main, light, main, dark],
+              stops: const [0, 0.25, 0.65, 1],
+            ).createShader(box))
+      ..drawPath(
+          _shape,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..strokeJoin = StrokeJoin.round
+            ..color = dark);
+    for (final tip in _tips) {
+      canvas
+        ..drawCircle(tip, 2.8, Paint()..color = dark)
+        ..drawCircle(tip, 2.1, Paint()..color = light);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CrownPainter old) => false;
 }
 
 /// Draws the cup as if it stood in front of you, a little below your eyes, with

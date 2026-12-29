@@ -17,10 +17,14 @@ overdo it. Badges for the time of day are left out because it isn't saved.
 
 ## Trophies
 
-Every category has a trophy that goes through 10 colors: gray, bronze, emerald, silver, gold, sapphire, ruby, platinum, diamond, pink diamond. The
-first badge makes it gray, every badge of the category makes it pink diamond, and
+Every category has a trophy that goes through 10 colors: gray, bronze, emerald, silver, gold, sapphire, ruby, platinum, diamond, legend (purple). The
+first badge makes it gray, every badge of the category makes it a legend, and
 the other colors are spread evenly in between. A category needs at least 10
 badges for that. Adding badges to one later raises what its colors take.
+
+After legend, the counting starts again from zero the day after. Every time all
+badges of the category are earned again, the trophy gets the next crown: I, II,
+III and so on. For example, another 5,000 sets are needed for Reps and sets.
 
 ## Showing up (10)
 

@@ -268,9 +268,82 @@ void main() {
     expect(trophy(log, BadgeGroup.days).color, TrophyColor.bronze);
     expect(trophy(log, BadgeGroup.days).next, TrophyColor.emerald);
     final strong = trophy(on([lift(495, 1)]), BadgeGroup.plates);
-    expect(strong.color, TrophyColor.pinkDiamond);
+    expect(strong.color, TrophyColor.legend);
     expect(strong.next, isNull);
   });
+
+  test('earning every badge again is worth a crown', () {
+    Trophy plates(List<double> weights) => trophiesFor(badgesFor({
+          for (final (i, w) in weights.indexed)
+            DateTime(2026, 6, 1 + i): [lift(w, 1)],
+        })).singleWhere((t) => t.group == BadgeGroup.plates);
+    expect(plates([465]).legends, 0);
+    expect(plates([465, 495]).legends, 1);
+    expect(plates([465, 495]).crowns, 0);
+    expect(plates([465, 495]).earnedAgain, 0);
+
+    // On the way to the first crown it stays a legend.
+    final onTheWay = plates([495, 230]);
+    expect(onTheWay.color, TrophyColor.legend);
+    expect(onTheWay.crowns, 0);
+    expect(onTheWay.earnedAgain, 2);
+    expect(onTheWay.badges.last.value, 495);
+    expect(onTheWay.badges.last.againText, '230 of 495');
+
+    expect(plates([495, 230, 500]).crowns, 1);
+    expect(plates([495, 230, 500, 600, 100]).crowns, 2);
+
+    // Totals start again from zero.
+    Trophy sets(int days) => trophiesFor(badgesFor({
+          for (var i = 0; i < days; i++)
+            DateTime(2020, 1, 1 + i): [
+              preset('Back Squat',
+                  [for (var j = 0; j < 50; j++) set(100, 20)]),
+            ],
+        })).singleWhere((t) => t.group == BadgeGroup.reps);
+    WorkoutBadge forLife(Trophy t) =>
+        t.badges.singleWhere((b) => b.title == 'Set for life');
+    expect(sets(99).legends, 0);
+    expect(sets(100).legends, 1); // 5,000 sets and 100,000 reps
+    expect(forLife(sets(150)).value, 7500);
+    expect(forLife(sets(150)).againText, '2,500 of 5,000');
+    expect(sets(199).crowns, 0);
+    expect(sets(200).crowns, 1);
+    expect(sets(300).crowns, 2);
+  });
+
+  test('Roman numerals', () {
+    expect([for (final n in [1, 2, 4, 9, 14, 40, 99, 2026]) romanNumeral(n)],
+        ['I', 'II', 'IV', 'IX', 'XIV', 'XL', 'XCIX', 'MMXXVI']);
+  });
+
+  for (final textSize in [1.0, 2.0]) {
+    testWidgets('a trophy with a crown, text $textSize', (tester) async {
+      tester.view.physicalSize = const Size(360, 9000);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textSize;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+          theme: buildAppTheme(),
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: BadgesPanel(workouts: {
+            for (final (i, w) in [495.0, 495.0, 230.0].indexed)
+              DateTime(2026, 6, 1 + i): [lift(w, 1)],
+          })))));
+      expect(find.text('I'), findsOneWidget);
+      await tester.tap(find.text('Trophies'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 of 11 badges for Crown II'), findsOneWidget);
+      await tester.tap(find.text('Legend · Crown I'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('again for Crown II'), findsOneWidget);
+      expect(find.text('Crown II: done'), findsNWidgets(2));
+      expect(find.text('Crown II: 230 of 495'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (name, width, textSize) in [
     ('phone', 360.0, 1.0),
@@ -303,7 +376,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Gray trophy'), findsOneWidget);
       expect(find.text('1 more badge for Bronze'), findsWidgets);
-      expect(find.text('Pink diamond'), findsOneWidget);
+      expect(find.text('Legend'), findsOneWidget);
       expect(find.text('21 badges'), findsOneWidget);
       expect(find.text('2 of 21 badges'), findsOneWidget);
       expect(find.text('3,435 of 1,000,000 · Hard'), findsOneWidget);

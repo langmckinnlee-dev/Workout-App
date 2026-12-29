@@ -68,7 +68,8 @@ class BadgesPanel extends StatelessWidget {
               _rowsOf([
                 for (final t in trophies)
                   (
-                    child: TrophyCup(_icon(t.group), color: t.color, size: 42),
+                    child: TrophyCup(_icon(t.group),
+                        color: t.color, crowns: t.crowns, size: 42),
                     label: null,
                     onTap: null,
                   ),
@@ -203,7 +204,8 @@ class _TrophyCase extends StatelessWidget {
               _rowsOf([
                 for (final t in trophies)
                   (
-                    child: TrophyCup(_icon(t.group), color: t.color, size: 104),
+                    child: TrophyCup(_icon(t.group),
+                        color: t.color, crowns: t.crowns, size: 104),
                     label: _TrophyLabel(t),
                     onTap: () => _showSheet(context, _TrophyDetails(t)),
                   ),
@@ -228,7 +230,7 @@ class _TrophyLabel extends StatelessWidget {
         Text(trophy.group.title,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        Text(color?.label ?? 'Not earned yet',
+        Text(_colorName(trophy) ?? 'Not earned yet',
             textAlign: TextAlign.center,
             style: TextStyle(
                 color: color == null
@@ -252,10 +254,21 @@ class _TrophyLabel extends StatelessWidget {
 /// Less important text on the front of a shelf.
 const _onWood = Color(0xFFD9C6B8);
 
+/// "Emerald" or "Legend · Crown II", or null if it isn't earned yet.
+String? _colorName(Trophy trophy) => trophy.crowns > 0
+    ? '${trophy.color?.label} · Crown ${romanNumeral(trophy.crowns)}'
+    : trophy.color?.label;
+
+/// "Crown II", the one that comes next.
+String _nextCrown(int legends) => 'Crown ${romanNumeral(legends)}';
+
 /// "2 more badges for Emerald"
 String _toNext(Trophy trophy) {
   final next = trophy.next;
-  if (next == null) return 'Every color earned!';
+  if (next == null) {
+    return '${trophy.earnedAgain} of ${trophy.badges.length} badges for '
+        '${_nextCrown(trophy.legends)}';
+  }
   final left = trophy.needed(next) - trophy.earned;
   return '$left more ${left == 1 ? 'badge' : 'badges'} for ${next.label}';
 }
@@ -305,7 +318,8 @@ class _TrophyDetails extends StatelessWidget {
           [
             [
               (
-                child: TrophyCup(_icon(group), color: color, size: 168),
+                child: TrophyCup(_icon(group),
+                    color: color, crowns: trophy.crowns, size: 168),
                 label: null,
                 onTap: null,
               ),
@@ -317,7 +331,10 @@ class _TrophyDetails extends StatelessWidget {
         Text(group.title,
             textAlign: TextAlign.center, style: titles.headlineMedium),
         if (color != null)
-          Text('${color.label} trophy',
+          Text(
+              trophy.crowns > 0
+                  ? _colorName(trophy)!
+                  : '${color.label} trophy',
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: asText(trophyShades(color).main),
@@ -337,6 +354,12 @@ class _TrophyDetails extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         Text(_earned(trophy.badges), style: titles.titleLarge),
+        if (trophy.legends > 0)
+          Text(
+              'Earn them all again for ${_nextCrown(trophy.legends)}. Only '
+              'workouts after the day you got '
+              '${trophy.crowns > 0 ? 'your last crown' : 'Legend'} count.',
+              style: const TextStyle(color: kMuted)),
         if (group.note case final note?)
           Text(note, style: const TextStyle(color: kMuted)),
         const SizedBox(height: 14),
@@ -419,8 +442,16 @@ class _BadgeTile extends StatelessWidget {
               if (badge.isEarned)
                 const Text('Earned',
                     style: TextStyle(
-                        color: kGreen, fontWeight: FontWeight.w700))
-              else
+                        color: kGreen, fontWeight: FontWeight.w700)),
+              if (badge.legends > 0)
+                Text(
+                    '${_nextCrown(badge.legends)}: '
+                    '${badge.isEarnedAgain ? 'done' : badge.againText ?? 'not yet'}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: badge.isEarnedAgain ? kGreen : null,
+                        fontSize: 13))
+              else if (!badge.isEarned)
                 Text([?badge.progressText, badge.level.label].join(' · '),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13)),
