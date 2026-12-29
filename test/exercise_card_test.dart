@@ -140,7 +140,7 @@ void main() {
     await typeSet(tester, 'Squat', ['225', '5']);
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
-    expect(find.text('This also deletes 1 unsaved set.'), findsOneWidget);
+    expect(find.textContaining('along with 1 unsaved set.'), findsOneWidget);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
@@ -157,7 +157,10 @@ void main() {
     await typeSet(tester, 'Squat', ['225', '5']);
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
 
+    expect(find.text('Bench'), findsNothing);
     expect(inCard('Squat', find.text('225')), findsOneWidget);
     expect(inCard('Row', find.byType(TextField)), findsNothing);
   });
@@ -198,6 +201,24 @@ void main() {
     expect(exercises.single.sets.single.weight, 145);
   });
 
+  testWidgets('deleting an empty exercise asks first', (tester) async {
+    final exercises = [Exercise('Bench')];
+    await open(tester, exercises);
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    expect(find.text('Do you want to delete this exercise?'), findsOneWidget);
+    expect(find.text('Bench will be removed from this workout.'),
+        findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(exercises, hasLength(1));
+
+    await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(exercises, isEmpty);
+  });
+
   testWidgets('deleting an exercise with saved sets asks first',
       (tester) async {
     final exercises = [
@@ -206,7 +227,7 @@ void main() {
     await open(tester, exercises);
 
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
-    expect(find.text('This also deletes 1 saved set.'), findsOneWidget);
+    expect(find.textContaining('along with 1 saved set.'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(exercises, hasLength(1));
@@ -354,6 +375,9 @@ void main() {
     await open(tester, [Exercise('Bench')]);
     await tapInCard(tester, 'Bench', find.text('Start set'));
     await tapInCard(tester, 'Bench', find.byTooltip('Remove exercise'));
+    expect(timer.isTimingSet, isTrue); // not until they confirm
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
     expect(timer.isTimingSet, isFalse);
   });
 

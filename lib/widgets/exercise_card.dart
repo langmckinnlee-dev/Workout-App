@@ -118,9 +118,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
       widget.onDeleteExercise();
     }
 
-    // Nothing would be lost, so there's no need to ask.
-    if (saved + unsaved == 0) return delete();
-
     String count(int n, String kind) => '$n $kind${n == 1 ? '' : 's'}';
     final what = [
       if (saved > 0) count(saved, exercise.isTimed ? 'saved time' : 'saved set'),
@@ -129,8 +126,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
     ].join(' and ');
     final ok = await confirmDelete(
       context,
-      title: 'Delete ${exercise.name}?',
-      message: 'This also deletes $what.',
+      title: 'Do you want to delete this exercise?',
+      message: what.isEmpty
+          ? '${exercise.name} will be removed from this workout.'
+          : '${exercise.name} will be removed from this workout, along with '
+              '$what.',
     );
     if (ok && mounted) delete();
   }
