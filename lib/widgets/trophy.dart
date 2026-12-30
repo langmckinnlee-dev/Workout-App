@@ -43,20 +43,23 @@ const TrophyShades _unearned = (
 
 /// The icon looks pressed into the metal: a light edge shows below it.
 class _PressedIcon extends StatelessWidget {
-  const _PressedIcon(this.icon, this.shades, {required this.size});
+  const _PressedIcon(this.icon, this.shades,
+      {required this.size, this.opacity = 1});
 
   final IconData icon;
   final TrophyShades shades;
   final double size;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) => Icon(
         icon,
         size: size,
-        color: Color.lerp(shades.dark, Colors.black, 0.4),
+        color: Color.lerp(shades.dark, Colors.black, 0.4)!
+            .withValues(alpha: opacity),
         shadows: [
           Shadow(
-              color: shades.light.withValues(alpha: 0.8),
+              color: shades.light.withValues(alpha: 0.8 * opacity),
               offset: Offset(size * 0.03, size * 0.05)),
         ],
       );
@@ -65,49 +68,67 @@ class _PressedIcon extends StatelessWidget {
 /// Pictures of all cups next to each other: first the one that isn't earned,
 /// then one of each [TrophyColor]. Drawing them on the phone made scrolling slow.
 /// The number is how many pixels wide a cup is. See tool/draw_trophies.dart.
-const kTrophyPictures = {kSmallCups: 132, _largeCups: 360};
+const kTrophyPictures = {kSmallCups: 132, kLargeCups: 360};
 const kSmallCups = 'assets/trophies_small.webp';
-const _largeCups = 'assets/trophies_large.webp';
+const kLargeCups = 'assets/trophies_large.webp';
+
+/// A single sharp cup, for where a trophy is shown on its own.
+String bigCup(TrophyColor? color) =>
+    'assets/trophy_${color?.name ?? 'unearned'}.webp';
+const kBigCupSize = 504;
+
+/// A medal in each [TrophyColor], next to each other.
+const kMedals = 'assets/medals.webp';
+const kMedalSize = 168;
 
 /// The cup without its icon.
 class _Cup extends StatelessWidget {
-  const _Cup(this.color, this.size);
+  const _Cup(this.color, this.size, this.opacity);
 
   final TrophyColor? color;
   final double size;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
-    // There is only one of these at a time, and it has to be sharp.
-    if (size > 120) return CustomPaint(painter: CupPainter(color));
-    if (size <= 60) return _picture(kSmallCups);
-    // The small ones are already there while the large ones load.
-    return _picture(
-      _largeCups,
-      frameBuilder: (_, picture, frame, _) =>
-          frame == null ? _picture(kSmallCups) : picture,
-    );
-  }
-
-  Widget _picture(String name, {ImageFrameBuilder? frameBuilder}) {
     final i = color == null ? 0 : color!.index + 1;
-    return Image.asset(
-      name,
-      frameBuilder: frameBuilder,
-      // Shows only this one of them.
+    Widget oneOf(String cups, [Widget? meanwhile]) =>
+        _oneOf(cups, i, TrophyColor.values.length + 1, opacity, meanwhile);
+    // The small ones are already there while the larger ones load.
+    final small = oneOf(kSmallCups);
+    if (size <= 60) return small;
+    final large = oneOf(kLargeCups, small);
+    if (size <= 120) return large;
+    return _oneOf(bigCup(color), 0, 1, opacity, large);
+  }
+}
+
+/// Number [i] of the [count] things next to each other in a [picture]. Until it
+/// has loaded, [meanwhile] shows.
+Widget _oneOf(String picture, int i, int count,
+        [double opacity = 1, Widget? meanwhile]) =>
+    Image.asset(
+      picture,
+      frameBuilder: meanwhile == null
+          ? null
+          : (_, loaded, frame, _) => frame == null ? meanwhile : loaded,
       fit: BoxFit.fitHeight,
-      alignment: Alignment(i / TrophyColor.values.length * 2 - 1, 0),
+      alignment: Alignment(count == 1 ? 0 : i / (count - 1) * 2 - 1, 0),
       filterQuality: FilterQuality.medium,
+      // Much less work than an Opacity around it.
+      opacity: opacity == 1 ? null : AlwaysStoppedAnimation(opacity),
       excludeFromSemantics: true,
       gaplessPlayback: true,
     );
-  }
-}
 
 /// A cup with an icon on it. Without a [color] it is only a dark shape.
 class TrophyCup extends StatelessWidget {
   const TrophyCup(this.icon,
-      {super.key, this.color, this.crowns = 0, this.size = 88});
+      {super.key,
+      this.color,
+      this.crowns = 0,
+      this.size = 88,
+      this.opacity = 1});
 
   final IconData icon;
   final TrophyColor? color;
@@ -115,6 +136,7 @@ class TrophyCup extends StatelessWidget {
   /// The number on its crown, which sticks out at the top. No crown for 0.
   final int crowns;
   final double size;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -123,13 +145,13 @@ class TrophyCup extends StatelessWidget {
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            _Cup(color, size),
+            _Cup(color, size, opacity),
             Align(
               alignment: const Alignment(0, -0.33),
               child: color == null
                   ? Icon(icon, size: size * 0.18, color: kMuted)
                   : _PressedIcon(icon, trophyShades(color!),
-                      size: size * 0.18),
+                      size: size * 0.18, opacity: opacity),
             ),
             if (crowns > 0)
               Positioned(
@@ -417,8 +439,8 @@ void _drawCoin(Canvas canvas, Offset mid, double r, TrophyShades shades) {
         slope([Color.lerp(main, light, 0.45)!, main]));
 }
 
-class _CoinPainter extends CustomPainter {
-  const _CoinPainter(this.color);
+class MedalPainter extends CustomPainter {
+  const MedalPainter(this.color);
 
   final TrophyColor color;
 
@@ -429,7 +451,7 @@ class _CoinPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CoinPainter old) => old.color != color;
+  bool shouldRepaint(MedalPainter old) => old.color != color;
 }
 
 /// A round medal for one badge. Until it is earned, a ring shows how far along
@@ -450,12 +472,16 @@ class BadgeMedal extends StatelessWidget {
     if (badge.isEarned && color != null) {
       return SizedBox.square(
         dimension: size,
-        child: CustomPaint(
-          painter: _CoinPainter(color!),
-          child: Align(
-            alignment: const Alignment(0, -0.1),
-            child: _PressedIcon(icon, trophyShades(color!), size: size * 0.44),
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _oneOf(kMedals, color!.index, TrophyColor.values.length),
+            Align(
+              alignment: const Alignment(0, -0.1),
+              child:
+                  _PressedIcon(icon, trophyShades(color!), size: size * 0.44),
+            ),
+          ],
         ),
       );
     }

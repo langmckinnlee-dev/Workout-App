@@ -30,6 +30,23 @@ void main() {
     }
   });
 
+  testWidgets('there is a sharp picture of every trophy and medal',
+      (tester) async {
+    Future<Size> sizeOf(String name) async {
+      final picture = await tester.runAsync(() async =>
+          decodeImageFromList(Uint8List.sublistView(await rootBundle.load(name))));
+      return Size(picture!.width.toDouble(), picture.height.toDouble());
+    }
+
+    for (final color in [null, ...TrophyColor.values]) {
+      expect(await sizeOf(bigCup(color)), Size.square(kBigCupSize.toDouble()));
+    }
+    expect(
+        await sizeOf(kMedals),
+        Size(kMedalSize.toDouble() * TrophyColor.values.length,
+            kMedalSize.toDouble()));
+  });
+
   testWidgets('every muscle is in the picture of the body', (tester) async {
     final picture = await tester.runAsync(() async => decodeImageFromList(
         Uint8List.sublistView(await rootBundle.load(kBodyPicture))));

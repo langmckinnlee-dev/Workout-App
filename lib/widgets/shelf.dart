@@ -21,21 +21,78 @@ class Shelves extends StatelessWidget {
   final double itemSize;
 
   @override
-  Widget build(BuildContext context) => Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(math.min(20, itemSize * 0.3)),
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(math.min(20, itemSize * 0.3)),
-          border: Border.all(
-              color: _frame, width: (itemSize * 0.06).clamp(3, 7).toDouble()),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [for (final row in rows) _Shelf(row, itemSize)],
-        ),
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (var i = 0; i < rows.length; i++) shelf(i)],
       );
+
+  /// One row with its part of the cabinet, for a long list that makes them only
+  /// when they come into view.
+  Widget shelf(int i) {
+    final frame = _Frame(
+      radius: math.min(20, itemSize * 0.3),
+      width: (itemSize * 0.06).clamp(3, 7).toDouble(),
+      first: i == 0,
+      last: i == rows.length - 1,
+    );
+    return ClipRect(
+      child: ClipRRect(
+        clipper: frame,
+        child: CustomPaint(
+          foregroundPainter: _FramePainter(frame),
+          child: _Shelf(rows[i], itemSize),
+        ),
+      ),
+    );
+  }
+}
+
+/// The part of the cabinet's frame around one row.
+///
+/// In between, the cabinet simply goes on past the row. Rounding only some of
+/// the corners would look the same, but phones are slow at that.
+class _Frame extends CustomClipper<RRect> {
+  const _Frame(
+      {required this.radius,
+      required this.width,
+      required this.first,
+      required this.last});
+
+  final double radius;
+  final double width;
+  final bool first;
+  final bool last;
+
+  @override
+  RRect getClip(Size size) => RRect.fromLTRBR(
+      0,
+      first ? 0 : -2 * radius,
+      size.width,
+      size.height + (last ? 0 : 2 * radius),
+      Radius.circular(radius));
+
+  @override
+  bool shouldReclip(_Frame old) =>
+      radius != old.radius ||
+      width != old.width ||
+      first != old.first ||
+      last != old.last;
+}
+
+class _FramePainter extends CustomPainter {
+  const _FramePainter(this.frame);
+
+  final _Frame frame;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outside = frame.getClip(size);
+    canvas.drawDRRect(
+        outside, outside.deflate(frame.width), Paint()..color = _frame);
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => frame.shouldReclip(old.frame);
 }
 
 const _frame = Color(0xFF5B3D2B);

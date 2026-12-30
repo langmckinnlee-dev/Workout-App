@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Draws the pictures of the trophies and their shelves in assets/. Do this
-/// again after changing [CupPainter] or [_ShelfPainter]:
+/// again after changing [CupPainter], [MedalPainter] or [_ShelfPainter]:
 ///
 ///     flutter test tool/draw_trophies.dart
 ///
@@ -30,6 +30,21 @@ void main() => test('draw the trophies', () async {
           }
         });
       }
+
+      for (final color in cups) {
+        final size = Size.square(kBigCupSize.toDouble());
+        await _save(
+            bigCup(color), size, (canvas) => CupPainter(color).paint(canvas, size));
+      }
+      await _save(
+          kMedals,
+          Size(kMedalSize.toDouble() * TrophyColor.values.length,
+              kMedalSize.toDouble()), (canvas) {
+        for (final color in TrophyColor.values) {
+          MedalPainter(color).paint(canvas, Size.square(kMedalSize.toDouble()));
+          canvas.translate(kMedalSize.toDouble(), 0);
+        }
+      });
 
       // As in the trophy case on a phone, where things are 104 high.
       const wide = 340.0, wall = 104 * 1.06, front = 104 * 1.25, high = 250.0;

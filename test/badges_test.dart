@@ -379,7 +379,10 @@ void main() {
       expect(find.text('Legend'), findsOneWidget);
       expect(find.text('21 badges'), findsOneWidget);
       expect(find.text('2 of 21 badges'), findsOneWidget);
-      expect(find.text('3,435 of 1,000,000 · Hard'), findsOneWidget);
+      // The badges are made when they come into view.
+      await tester.scrollUntilVisible(
+          find.text('3,435 of 1,000,000 · Hard'), 500,
+          scrollable: find.byType(Scrollable).last);
       expect(tester.takeException(), isNull);
     });
   }

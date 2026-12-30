@@ -148,39 +148,58 @@ List<List<T>> _rowsOf<T>(List<T> items, int most) {
 int _columns(BuildContext context, double width) =>
     (width / MediaQuery.textScalerOf(context).scale(150)).floor().clamp(1, 3);
 
-/// Puts [children] next to each other in rows. In a row they are equally high.
+/// Puts tiles next to each other in rows. In a row they are equally high. Each
+/// row is made when it comes into view, because all at once takes a moment.
 class _Tiles extends StatelessWidget {
-  const _Tiles(this.children);
+  const _Tiles(this.count, this.tile);
 
-  final List<Widget> children;
+  final int count;
+  final Widget Function(int i) tile;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => SliverLayoutBuilder(
         builder: (context, box) {
-          final columns = _columns(context, box.maxWidth);
-          return Column(
-            children: [
-              for (var i = 0; i < children.length; i += columns)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 12,
-                      children: [
-                        for (var j = i; j < i + columns; j++)
-                          Expanded(
-                            child: j < children.length
-                                ? children[j]
-                                : const SizedBox(),
-                          ),
-                      ],
-                    ),
-                  ),
+          final columns = _columns(context, box.crossAxisExtent);
+          return SliverList.builder(
+            itemCount: (count / columns).ceil(),
+            itemBuilder: (context, row) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    for (var i = row * columns; i < (row + 1) * columns; i++)
+                      Expanded(child: i < count ? tile(i) : const SizedBox()),
+                  ],
                 ),
-            ],
+              ),
+            ),
           );
         },
+      );
+}
+
+/// A sheet with a [top], and below it things that are made when they come into
+/// view.
+class _LongSheet extends StatelessWidget {
+  const _LongSheet({required this.top, required this.below});
+
+  final List<Widget> top;
+  final Widget below;
+
+  @override
+  Widget build(BuildContext context) => CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            sliver: SliverList.list(children: top),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+            sliver: below,
+          ),
+        ],
       );
 }
 
@@ -191,16 +210,17 @@ class _TrophyCase extends StatelessWidget {
   final List<Trophy> trophies;
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-        children: [
+  Widget build(BuildContext context) => _LongSheet(
+        top: [
           Text('Trophies', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text('${_earned([for (final t in trophies) ...t.badges])} earned',
               style: const TextStyle(color: kMuted)),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, box) => Shelves(
+        ],
+        below: SliverLayoutBuilder(
+          builder: (context, box) {
+            final shelves = Shelves(
               _rowsOf([
                 for (final t in trophies)
                   (
@@ -209,11 +229,15 @@ class _TrophyCase extends StatelessWidget {
                     label: _TrophyLabel(t),
                     onTap: () => _showSheet(context, _TrophyDetails(t)),
                   ),
-              ], _columns(context, box.maxWidth)),
+              ], _columns(context, box.crossAxisExtent)),
               itemSize: 104,
-            ),
-          ),
-        ],
+            );
+            return SliverList.builder(
+              itemCount: shelves.rows.length,
+              itemBuilder: (context, i) => shelves.shelf(i),
+            );
+          },
+        ),
       );
 }
 
@@ -311,9 +335,8 @@ class _TrophyDetails extends StatelessWidget {
     final color = trophy.color;
     final group = trophy.group;
     final titles = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-      children: [
+    return _LongSheet(
+      top: [
         Shelves(
           [
             [
@@ -363,8 +386,9 @@ class _TrophyDetails extends StatelessWidget {
         if (group.note case final note?)
           Text(note, style: const TextStyle(color: kMuted)),
         const SizedBox(height: 14),
-        _Tiles([for (final b in trophy.badges) _BadgeTile(b, color)]),
       ],
+      below: _Tiles(trophy.badges.length,
+          (i) => _BadgeTile(trophy.badges[i], color)),
     );
   }
 }
@@ -385,10 +409,8 @@ class _ColorStep extends StatelessWidget {
         width: MediaQuery.textScalerOf(context).scale(64),
         child: Column(
           children: [
-            Opacity(
-              opacity: has ? 1 : 0.3,
-              child: TrophyCup(_icon(trophy.group), color: color, size: 52),
-            ),
+            TrophyCup(_icon(trophy.group),
+                color: color, size: 52, opacity: has ? 1 : 0.3),
             const SizedBox(height: 4),
             Text(color.label,
                 textAlign: TextAlign.center,
