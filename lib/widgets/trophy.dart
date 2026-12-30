@@ -65,8 +65,8 @@ class _PressedIcon extends StatelessWidget {
 /// Pictures of all cups next to each other: first the one that isn't earned,
 /// then one of each [TrophyColor]. Drawing them on the phone made scrolling slow.
 /// The number is how many pixels wide a cup is. See tool/draw_trophies.dart.
-const kTrophyPictures = {_smallCups: 132, _largeCups: 360};
-const _smallCups = 'assets/trophies_small.webp';
+const kTrophyPictures = {kSmallCups: 132, _largeCups: 360};
+const kSmallCups = 'assets/trophies_small.webp';
 const _largeCups = 'assets/trophies_large.webp';
 
 /// The cup without its icon.
@@ -80,12 +80,12 @@ class _Cup extends StatelessWidget {
   Widget build(BuildContext context) {
     // There is only one of these at a time, and it has to be sharp.
     if (size > 120) return CustomPaint(painter: CupPainter(color));
-    if (size <= 60) return _picture(_smallCups);
+    if (size <= 60) return _picture(kSmallCups);
     // The small ones are already there while the large ones load.
     return _picture(
       _largeCups,
       frameBuilder: (_, picture, frame, _) =>
-          frame == null ? _picture(_smallCups) : picture,
+          frame == null ? _picture(kSmallCups) : picture,
     );
   }
 

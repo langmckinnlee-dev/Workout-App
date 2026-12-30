@@ -1,9 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/muscle_group.dart';
 import '../theme.dart';
-import 'baked_paint.dart';
+import 'body_parts.dart';
 import 'body_shapes.dart';
 
 /// Muscles without any color.
@@ -109,9 +111,9 @@ class BodyMap extends StatelessWidget {
                             reach: 12 / scale);
                         if (muscle != null) onTap!(muscle);
                       },
-                child: BakedPaint(
+                child: CustomPaint(
                   painter: _BodyPainter(
-                    shapes,
+                    front,
                     {for (final m in shapes.muscles.keys) m: colorOf(m)},
                     {
                       for (final m in shapes.muscles.keys)
@@ -132,62 +134,106 @@ class BodyMap extends StatelessWidget {
   }
 }
 
-class _BodyPainter extends CustomPainter {
-  _BodyPainter(this.shapes, this.colors, this.glowing, this.selected);
+/// How big the parts are in the picture, compared to [kBodySize]. The glows are
+/// blurry anyway.
+const kPartScale = 0.8;
+const kGlowScale = 0.25;
 
-  final BodyShapes shapes;
+/// The body without any muscles.
+void paintPlainBody(Canvas canvas, BodyShapes shapes) {
+  canvas.drawPath(shapes.outline, Paint()..color = const Color(0xFF232D38));
+  final other = Paint()..color = const Color(0xFF2B3642);
+  for (final path in shapes.other) {
+    canvas.drawPath(path, other);
+  }
+}
+
+/// All parts of the body, see tool/draw_body.dart.
+const kBodyPicture = 'assets/body.webp';
+
+/// Puts the body together from the parts in a picture, each in its own color.
+/// Drawing all shapes and glows on the phone made scrolling slow.
+class _BodyPainter extends CustomPainter {
+  _BodyPainter(this.front, this.colors, this.glowing, this.selected)
+      : super(repaint: _picture);
+
+  final bool front;
   final Map<MuscleGroup, Color?> colors;
   final Set<MuscleGroup> glowing;
   final MuscleGroup? selected;
 
+  static final _picture = _loadPicture();
+
+  static ValueNotifier<ui.Image?> _loadPicture() {
+    final picture = ValueNotifier<ui.Image?>(null);
+    const AssetImage(kBodyPicture).resolve(ImageConfiguration.empty)
+        .addListener(ImageStreamListener(
+          (info, _) => picture.value = info.image,
+          onError: (_, _) {}, // then the shapes are used
+        ));
+    return picture;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / kBodySize.width);
-    canvas.drawPath(shapes.outline, Paint()..color = const Color(0xFF232D38));
-    final other = Paint()..color = const Color(0xFF2B3642);
-    for (final path in shapes.other) {
-      canvas.drawPath(path, other);
+    final scale = size.width / kBodySize.width;
+    if (_picture.value case final picture?) {
+      _paintParts(canvas, picture, scale);
+      canvas.scale(scale);
+    } else {
+      canvas.scale(scale);
+      _paintShapes(canvas);
     }
+    if (selected == null) return;
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeJoin = StrokeJoin.round
+      ..color = Colors.white;
+    for (final path
+        in BodyShapes.of(front: front).muscles[selected] ?? const <Path>[]) {
+      canvas.drawPath(path, outline);
+    }
+  }
 
-    for (final m in glowing) {
-      final glow = Paint()
-        ..color = colors[m]!.withValues(alpha: 0.45)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
-      for (final path in shapes.muscles[m]!) {
-        canvas.drawPath(path, glow);
-      }
+  void _paintParts(Canvas canvas, ui.Image picture, double scale) {
+    final places = <RSTransform>[];
+    final parts = <Rect>[];
+    final tints = <Color>[];
+    for (final (muscle, left, top, width, height, x, y, glow)
+        in front ? kFrontParts : kBackParts) {
+      if (glow && !glowing.contains(muscle)) continue;
+      places.add(RSTransform(
+          scale / (glow ? kGlowScale : kPartScale), 0, x * scale, y * scale));
+      parts.add(Rect.fromLTWH(left, top, width, height));
+      tints.add(muscle == null
+          ? Colors.white
+          : glow
+              ? colors[muscle]!.withValues(alpha: 0.45)
+              : colors[muscle] ?? kPlainMuscle);
     }
+    canvas.drawAtlas(picture, places, parts, tints, BlendMode.modulate, null,
+        Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  /// The same, until the picture has loaded.
+  void _paintShapes(Canvas canvas) {
+    final shapes = BodyShapes.of(front: front);
+    paintPlainBody(canvas, shapes);
     shapes.muscles.forEach((m, paths) {
       final fill = Paint()..color = colors[m] ?? kPlainMuscle;
       for (final path in paths) {
         canvas.drawPath(path, fill);
       }
     });
-    final outline = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeJoin = StrokeJoin.round
-      ..color = Colors.white;
-    for (final path in shapes.muscles[selected] ?? const <Path>[]) {
-      canvas.drawPath(path, outline);
-    }
   }
 
   @override
-  bool shouldRepaint(_BodyPainter old) => old != this;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _BodyPainter &&
-      shapes == other.shapes &&
-      selected == other.selected &&
-      mapEquals(colors, other.colors) &&
-      setEquals(glowing, other.glowing);
-
-  // Always in the same order, because they come from [shapes].
-  @override
-  int get hashCode => Object.hash(
-      shapes, selected, Object.hashAll(colors.values), glowing.length);
+  bool shouldRepaint(_BodyPainter old) =>
+      front != old.front ||
+      selected != old.selected ||
+      !mapEquals(colors, old.colors) ||
+      !setEquals(glowing, old.glowing);
 }
 
 /// A color scale with a label at each of [ticks] (0 to 1).

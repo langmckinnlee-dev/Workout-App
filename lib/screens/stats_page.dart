@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
@@ -9,26 +10,43 @@ import '../models/suggestion.dart';
 import '../models/workout.dart';
 import '../theme.dart';
 import '../widgets/badges_panel.dart';
+import '../widgets/body_map.dart';
 import '../widgets/goal_wheel.dart';
 import '../widgets/live_builder.dart';
 import '../widgets/loading_view.dart';
 import '../widgets/muscle_panel.dart';
+import '../widgets/shelf.dart';
+import '../widgets/trophy.dart';
 import '../widgets/ui.dart';
 import '../widgets/week_bars.dart';
 import 'lifts_page.dart';
 import 'water_page.dart';
+
+/// Everything on Home that has to be loaded first.
+const kHomePictures = [
+  kSmallCups,
+  kShelfPicture,
+  kBoardPicture,
+  kBodyPicture,
+];
 
 /// The Home tab.
 class StatsPage extends StatefulWidget {
   const StatsPage(
       {super.key,
       this.name,
+      this.scroll,
+      this.covered,
       this.onOpenWorkout,
       this.onOpenChallenges,
       this.onOpenSettings});
 
   /// The signed-in user's full name, for the greeting.
   final String? name;
+  final ScrollController? scroll;
+
+  /// Whether to show the loading screen on top, although Home is there.
+  final ValueListenable<bool>? covered;
 
   /// Opens today's workout.
   final VoidCallback? onOpenWorkout;
@@ -40,6 +58,8 @@ class StatsPage extends StatefulWidget {
 }
 
 class _StatsPageState extends State<StatsPage> {
+  static final _uncovered = ValueNotifier(false);
+
   String get _greeting {
     final hour = DateTime.now().hour;
     final hello = hour < 5
@@ -67,47 +87,71 @@ class _StatsPageState extends State<StatsPage> {
       ]),
       // Rebuilds whenever a store calls notifyListeners().
       body: LiveBuilder(
-        listenable: Listenable.merge([store, FriendsStore.instance]),
-        builder: (context) {
-          if (!store.loaded) return const LoadingView();
-          final today = DateTime.now();
-          const gap = SizedBox(height: 14);
-          return PageBody(
-            child: ListView(
-              // Everything stays ready. Making the panels again whenever they
-              // come into view would interrupt the scrolling.
-              scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        listenable: store,
+        builder: (context) => Stack(
+          children: [
+            if (store.loaded) _panels(store),
+            ValueListenableBuilder(
+              key: const ValueKey('loading'),
+              valueListenable: widget.covered ?? _uncovered,
+              builder: (context, covered, _) => covered || !store.loaded
+                  ? const Positioned.fill(
+                      child: Material(color: kBackground, child: LoadingView()))
+                  : const SizedBox(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _panels(AppStore store) {
+    final today = DateTime.now();
+    const gap = SizedBox(height: 14);
+    return PageBody(
+      child: ListView(
+        controller: widget.scroll,
+        // Everything stays ready. Making the panels again whenever they
+        // come into view would interrupt the scrolling.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          _hero(store, today),
+          gap,
+          // On its own, so that news from friends doesn't draw everything
+          // again.
+          LiveBuilder(
+            listenable: FriendsStore.instance,
+            builder: (context) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _hero(store, today),
-                gap,
                 for (final duel in FriendsStore.instance.duels) ...[
                   _challenge(duel, today),
                   gap,
                 ],
-                _goal(store, today),
-                gap,
-                _week(store, today),
-                gap,
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: _allTime(store)),
-                      const SizedBox(width: 14),
-                      Expanded(child: _water(store, today)),
-                    ],
-                  ),
-                ),
-                gap,
-                BadgesPanel(
-                    workouts: store.workouts, bodyWeights: store.weightLog),
-                gap,
-                MusclePanel(workouts: store.workouts, today: today),
               ],
             ),
-          );
-        },
+          ),
+          _goal(store, today),
+          gap,
+          _week(store, today),
+          gap,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _allTime(store)),
+                const SizedBox(width: 14),
+                Expanded(child: _water(store, today)),
+              ],
+            ),
+          ),
+          gap,
+          BadgesPanel(
+              workouts: store.workouts, bodyWeights: store.weightLog),
+          gap,
+          MusclePanel(workouts: store.workouts, today: today),
+        ],
       ),
     );
   }
