@@ -7,6 +7,7 @@ import 'package:flutter_application_1/models/workout_summary.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/add_exercise_sheet.dart';
+import '../widgets/card_wheel.dart';
 import '../widgets/cardio_dialog.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/finish_sheet.dart';
@@ -163,6 +164,37 @@ class _WorkoutPageState extends State<WorkoutPage> {
         context, MaterialPageRoute(builder: (_) => WorkoutPage(date: today)));
   }
 
+  Widget _card(Exercise e) {
+    final date = widget.date; // this page may be closed when a time ends
+    return ExerciseCard(
+      // Keeps each card with its own exercise when another one is deleted.
+      key: ValueKey(e.id),
+      exercise: e,
+      drafts: _store.drafts.of(date, e),
+      bodyWeight: _store.bodyWeight,
+      best: _store.personalBest(e),
+      last: _store.lastTime(e, date),
+      onShowProgress: () => _showProgress(e),
+      customEquipment: _store.customEquipment,
+      timer: _timed ? _store.timer : null,
+      onTimed: (draft) => _store.saveTime(date, draft),
+      onDistance: (index, meters, unit) =>
+          _store.saveDistance(date, e.id, index, meters, unit),
+      onFinishCardio: _finishCardio,
+      onDeleteSet: (index) {
+        e.sets.removeAt(index);
+        _store.saveDay(date);
+      },
+      onDeleteExercise: () {
+        _exercises.remove(e);
+        _store.drafts.remove(date, e);
+        _store.saveDay(date);
+      },
+      // Saves new sets and changes to the options.
+      onChanged: () => _store.saveDay(date),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Rebuilds automatically whenever the store changes.
@@ -173,7 +205,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
         final sets = countSets(exercises);
         final volume = _store.volumeFor(widget.date);
         final cardio = cardioSeconds(exercises);
-        final date = widget.date; // this page may be closed when a time ends
 
         return Scaffold(
           appBar: PageAppBar(
@@ -238,42 +269,13 @@ class _WorkoutPageState extends State<WorkoutPage> {
               Expanded(
                 child: exercises.isEmpty
                     ? _EmptyWorkout(date: widget.date)
-                    : ListView.builder(
-                        padding:
-                            EdgeInsets.only(bottom: widget.inTab ? 16 : 88),
-                        itemCount: exercises.length + 1,
-                        itemBuilder: (context, i) {
-                          if (i == exercises.length) return _finishButton();
-                          final e = exercises[i];
-                          return ExerciseCard(
-                            // Keeps each card with its own exercise when
-                            // another one is deleted.
-                            key: ValueKey(e.id),
-                            exercise: e,
-                            drafts: _store.drafts.of(widget.date, e),
-                            bodyWeight: _store.bodyWeight,
-                            best: _store.personalBest(e),
-                            last: _store.lastTime(e, widget.date),
-                            onShowProgress: () => _showProgress(e),
-                            customEquipment: _store.customEquipment,
-                            timer: _timed ? _store.timer : null,
-                            onTimed: (draft) => _store.saveTime(date, draft),
-                            onDistance: (index, meters, unit) => _store
-                                .saveDistance(date, e.id, index, meters, unit),
-                            onFinishCardio: _finishCardio,
-                            onDeleteSet: (index) {
-                              e.sets.removeAt(index);
-                              _store.saveDay(widget.date);
-                            },
-                            onDeleteExercise: () {
-                              exercises.remove(e);
-                              _store.drafts.remove(widget.date, e);
-                              _store.saveDay(widget.date);
-                            },
-                            // Saves new sets and changes to the options.
-                            onChanged: () => _store.saveDay(widget.date),
-                          );
-                        },
+                    : CardWheel(
+                        cards: [for (final e in exercises) _card(e)],
+                        footer: Padding(
+                          padding:
+                              EdgeInsets.only(bottom: widget.inTab ? 0 : 88),
+                          child: _finishButton(),
+                        ),
                       ),
               ),
             ],
