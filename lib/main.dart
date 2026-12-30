@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/app_store.dart';
@@ -22,9 +21,9 @@ Future<void> main() async {
   LicenseRegistry.addLicense(() => Stream.value(
         const LicenseEntryWithLineBreaks(['Body drawing'], kBodyArtLicense),
       ));
+  // On the web, screen readers first find a button that turns on the support for
+  // them. Leaving it on for everyone more than doubles the work of each frame.
   runApp(const LiftLogApp());
-  // On the web, screen readers otherwise have to find a hidden button first.
-  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
 }
 
 class LiftLogApp extends StatelessWidget {

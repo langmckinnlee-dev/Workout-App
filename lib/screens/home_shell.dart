@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
 import '../data/friends_store.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/baked_paint.dart';
 import '../widgets/live_builder.dart';
 import '../widgets/loading_view.dart';
 import '../widgets/ui.dart';
@@ -52,15 +55,43 @@ class _HomeShellState extends State<HomeShell> {
 
   late final AppLifecycleListener _lifecycle;
 
+  /// How many tabs next to the open one are made ahead of time, so that opening
+  /// them is quick.
+  int _ahead = 0;
+  bool _madeAll = false;
+  Timer? _quiet;
+
+  /// After a quiet moment, draws the pictures further down the page and makes
+  /// the other tabs, which stay. It goes in small steps, and stops when someone
+  /// touches the screen, as it would interrupt scrolling.
+  void _waitForQuiet([int milliseconds = 350]) {
+    _quiet?.cancel();
+    if (_madeAll) return;
+    _quiet = Timer(Duration(milliseconds: milliseconds), () {
+      if (!AppStore.instance.loaded) return _waitForQuiet();
+      // The last step isn't on screen yet, or something is moving.
+      if (WidgetsBinding.instance.hasScheduledFrame) return _waitForQuiet(50);
+      if (!BakedPaint.prepare()) {
+        setState(() {
+          _madeAll = _ahead == _settings - 1;
+          _ahead = _madeAll ? 0 : _ahead + 1;
+        });
+      }
+      _waitForQuiet(50);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    _waitForQuiet();
     // The app can stay open in the background for days.
     _lifecycle = AppLifecycleListener(onResume: _updateDay);
   }
 
   @override
   void dispose() {
+    _quiet?.cancel();
     _lifecycle.dispose();
     _pages.dispose();
     for (final live in _live) {
@@ -96,6 +127,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   bool _onScroll(ScrollNotification scroll) {
+    _waitForQuiet();
     if (scroll.depth == 0) {
       if (scroll is ScrollStartNotification) _swiping = true;
       if (scroll is ScrollEndNotification) _swiping = false;
@@ -173,58 +205,66 @@ class _HomeShellState extends State<HomeShell> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _open(0);
         },
-        child: Scaffold(
-          body: IndexedStack(
-            index: _tab == _settings ? 1 : 0,
-            children: [
-              NotificationListener(
-                onNotification: _onScroll,
-                child: PageView(
-                  controller: _pages,
-                  onPageChanged: _show,
-                  children: _tabs.sublist(0, _settings),
+        child: Listener(
+          onPointerDown: (_) => _quiet?.cancel(),
+          onPointerUp: (_) => _waitForQuiet(),
+          onPointerCancel: (_) => _waitForQuiet(),
+          child: Scaffold(
+            body: IndexedStack(
+              index: _tab == _settings ? 1 : 0,
+              children: [
+                NotificationListener(
+                  onNotification: _onScroll,
+                  child: PageView(
+                    allowImplicitScrolling: _ahead > 0,
+                    scrollCacheExtent: ScrollCacheExtent.viewport(
+                        _ahead.toDouble()),
+                    controller: _pages,
+                    onPageChanged: _show,
+                    children: _tabs.sublist(0, _settings),
+                  ),
                 ),
-              ),
-              _openedSettings ? _tabs[_settings] : const SizedBox(),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab == _settings
-                ? 0
-                : _tab < _plus
-                    ? _tab
-                    : _tab + 1,
-            onDestinationSelected: (i) => i == _plus
-                ? _addExercise()
-                : _open(i < _plus ? i : i - 1),
-            destinations: [
-              const NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Home',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.calendar_month_outlined),
-                selectedIcon: Icon(Icons.calendar_month),
-                label: 'Calendar',
-              ),
-              const NavigationDestination(
-                icon: _PlusIcon(),
-                label: 'Add',
-                tooltip: 'Add exercise',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.fitness_center_outlined),
-                selectedIcon: Icon(Icons.fitness_center),
-                label: 'Workout',
-                tooltip: "Today's workout",
-              ),
-              const NavigationDestination(
-                icon: _ChallengesIcon(Icons.emoji_events_outlined),
-                selectedIcon: _ChallengesIcon(Icons.emoji_events),
-                label: 'Challenges',
-              ),
-            ],
+                _openedSettings ? _tabs[_settings] : const SizedBox(),
+              ],
+            ),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: _tab == _settings
+                  ? 0
+                  : _tab < _plus
+                      ? _tab
+                      : _tab + 1,
+              onDestinationSelected: (i) => i == _plus
+                  ? _addExercise()
+                  : _open(i < _plus ? i : i - 1),
+              destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home),
+                  label: 'Home',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month),
+                  label: 'Calendar',
+                ),
+                const NavigationDestination(
+                  icon: _PlusIcon(),
+                  label: 'Add',
+                  tooltip: 'Add exercise',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.fitness_center_outlined),
+                  selectedIcon: Icon(Icons.fitness_center),
+                  label: 'Workout',
+                  tooltip: "Today's workout",
+                ),
+                const NavigationDestination(
+                  icon: _ChallengesIcon(Icons.emoji_events_outlined),
+                  selectedIcon: _ChallengesIcon(Icons.emoji_events),
+                  label: 'Challenges',
+                ),
+              ],
+            ),
           ),
         ),
       );

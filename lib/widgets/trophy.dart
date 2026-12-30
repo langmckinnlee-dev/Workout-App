@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/badges.dart';
 import '../theme.dart';
+import 'baked_paint.dart';
 
 /// The light, main and dark shade of a trophy.
 typedef TrophyShades = ({Color light, Color main, Color dark});
@@ -81,7 +82,7 @@ class TrophyCup extends StatelessWidget {
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            CustomPaint(
+            BakedPaint(
               painter: _CupPainter(color),
               child: Align(
                 alignment: const Alignment(0, -0.33),
@@ -112,7 +113,7 @@ class _Crown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: CustomPaint(
+        child: BakedPaint(
           painter: const _CrownPainter(),
           child: LayoutBuilder(
             builder: (context, box) => Padding(
@@ -355,6 +356,13 @@ class _CupPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CupPainter old) => old.color != color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CupPainter && other.color == color;
+
+  @override
+  int get hashCode => Object.hash(_CupPainter, color);
 }
 
 /// A thick coin with a raised edge.

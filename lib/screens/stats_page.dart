@@ -74,6 +74,9 @@ class _StatsPageState extends State<StatsPage> {
           const gap = SizedBox(height: 14);
           return PageBody(
             child: ListView(
+              // Everything stays ready. Making the panels again whenever they
+              // come into view would interrupt the scrolling.
+              scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
                 _hero(store, today),

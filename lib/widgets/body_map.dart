@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/muscle_group.dart';
 import '../theme.dart';
+import 'baked_paint.dart';
 import 'body_shapes.dart';
 
 /// Muscles without any color.
@@ -108,8 +109,7 @@ class BodyMap extends StatelessWidget {
                             reach: 12 / scale);
                         if (muscle != null) onTap!(muscle);
                       },
-                child: CustomPaint(
-                  size: box.biggest,
+                child: BakedPaint(
                   painter: _BodyPainter(
                     shapes,
                     {for (final m in shapes.muscles.keys) m: colorOf(m)},
@@ -119,6 +119,7 @@ class BodyMap extends StatelessWidget {
                     },
                     selected,
                   ),
+                  child: const SizedBox.expand(),
                 ),
               );
             }),
@@ -173,11 +174,20 @@ class _BodyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BodyPainter old) =>
-      shapes != old.shapes ||
-      selected != old.selected ||
-      !mapEquals(colors, old.colors) ||
-      !setEquals(glowing, old.glowing);
+  bool shouldRepaint(_BodyPainter old) => old != this;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BodyPainter &&
+      shapes == other.shapes &&
+      selected == other.selected &&
+      mapEquals(colors, other.colors) &&
+      setEquals(glowing, other.glowing);
+
+  // Always in the same order, because they come from [shapes].
+  @override
+  int get hashCode => Object.hash(
+      shapes, selected, Object.hashAll(colors.values), glowing.length);
 }
 
 /// A color scale with a label at each of [ticks] (0 to 1).
