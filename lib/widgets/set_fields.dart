@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/set_drafts.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import 'number_box.dart';
 
 typedef SetNumbers = ({
   double weight,
@@ -45,7 +46,7 @@ SetNumbers? readSet(SetDraft draft,
 }
 
 /// The weight and reps boxes of one set, with a line for each side if
-/// [bothSides]. The first tap selects what is there, so typing replaces it.
+/// [bothSides].
 class SetFields extends StatelessWidget {
   const SetFields({
     super.key,
@@ -93,21 +94,13 @@ class SetFields extends StatelessWidget {
 
   Widget _box(TextEditingController c, String label, {required bool decimal}) =>
       Expanded(
-        child: TextField(
+        child: NumberBox(
           controller: c,
-          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-          style: TextStyle(
-            color: draft.touched || !suggested ? Colors.white : kMuted,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-          decoration: InputDecoration(isDense: true, labelText: label),
-          onTap: () {
-            if (draft.touched) return;
-            c.selection =
-                TextSelection(baseOffset: 0, extentOffset: c.text.length);
-          },
-          onChanged: (_) {
+          label: label,
+          decimal: decimal,
+          suggested: !draft.touched,
+          color: draft.touched || !suggested ? Colors.white : kMuted,
+          onChanged: () {
             draft.touched = true;
             onChanged();
           },

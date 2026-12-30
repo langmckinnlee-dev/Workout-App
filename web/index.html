@@ -86,6 +86,13 @@
     flt-semantics:empty:not([role])[style*="pointer-events: auto"] {
       pointer-events: none !important;
     }
+
+    /* The app draws the cursor itself. iPhones can show a second one, of the
+       invisible text box that the browser types in. */
+    .flt-text-editing[inputmode="decimal"] {
+      opacity: 0 !important;
+      caret-color: transparent !important;
+    }
   </style>
 </head>
 <body>

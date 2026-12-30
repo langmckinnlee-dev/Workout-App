@@ -1,11 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_application_1/data/app_store.dart';
 import 'package:flutter_application_1/data/friends_store.dart';
+import 'package:flutter_application_1/models/badges.dart';
 import 'package:flutter_application_1/screens/calendar_page.dart';
 import 'package:flutter_application_1/screens/challenges_page.dart';
 import 'package:flutter_application_1/screens/home_shell.dart';
 import 'package:flutter_application_1/screens/workout_page.dart';
 import 'package:flutter_application_1/theme.dart';
 import 'package:flutter_application_1/widgets/baked_paint.dart';
+import 'package:flutter_application_1/widgets/trophy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,6 +73,15 @@ void main() {
     await tester.pump();
     expect(find.byType(BakedPaint).hitTestable(), findsOne);
     expect(_Dot.drawn, 1);
+  });
+
+  testWidgets('there is a picture of every trophy', (tester) async {
+    for (final MapEntry(key: name, value: size) in kTrophyPictures.entries) {
+      final picture = await tester.runAsync(() async =>
+          decodeImageFromList(Uint8List.sublistView(await rootBundle.load(name))));
+      expect(picture!.height, size);
+      expect(picture.width, size * (TrophyColor.values.length + 1));
+    }
   });
 
   testWidgets('the other tabs are made in a quiet moment', (tester) async {

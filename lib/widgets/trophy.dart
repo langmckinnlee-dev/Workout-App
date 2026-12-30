@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/badges.dart';
 import '../theme.dart';
-import 'baked_paint.dart';
 
 /// The light, main and dark shade of a trophy.
 typedef TrophyShades = ({Color light, Color main, Color dark});
@@ -63,6 +62,48 @@ class _PressedIcon extends StatelessWidget {
       );
 }
 
+/// Pictures of all cups next to each other: first the one that isn't earned,
+/// then one of each [TrophyColor]. Drawing them on the phone made scrolling slow.
+/// The number is how many pixels wide a cup is. See tool/draw_trophies.dart.
+const kTrophyPictures = {_smallCups: 132, _largeCups: 360};
+const _smallCups = 'assets/trophies_small.webp';
+const _largeCups = 'assets/trophies_large.webp';
+
+/// The cup without its icon.
+class _Cup extends StatelessWidget {
+  const _Cup(this.color, this.size);
+
+  final TrophyColor? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    // There is only one of these at a time, and it has to be sharp.
+    if (size > 120) return CustomPaint(painter: CupPainter(color));
+    if (size <= 60) return _picture(_smallCups);
+    // The small ones are already there while the large ones load.
+    return _picture(
+      _largeCups,
+      frameBuilder: (_, picture, frame, _) =>
+          frame == null ? _picture(_smallCups) : picture,
+    );
+  }
+
+  Widget _picture(String name, {ImageFrameBuilder? frameBuilder}) {
+    final i = color == null ? 0 : color!.index + 1;
+    return Image.asset(
+      name,
+      frameBuilder: frameBuilder,
+      // Shows only this one of them.
+      fit: BoxFit.fitHeight,
+      alignment: Alignment(i / TrophyColor.values.length * 2 - 1, 0),
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+      gaplessPlayback: true,
+    );
+  }
+}
+
 /// A cup with an icon on it. Without a [color] it is only a dark shape.
 class TrophyCup extends StatelessWidget {
   const TrophyCup(this.icon,
@@ -82,15 +123,13 @@ class TrophyCup extends StatelessWidget {
           clipBehavior: Clip.none,
           fit: StackFit.expand,
           children: [
-            BakedPaint(
-              painter: _CupPainter(color),
-              child: Align(
-                alignment: const Alignment(0, -0.33),
-                child: color == null
-                    ? Icon(icon, size: size * 0.18, color: kMuted)
-                    : _PressedIcon(icon, trophyShades(color!),
-                        size: size * 0.18),
-              ),
+            _Cup(color, size),
+            Align(
+              alignment: const Alignment(0, -0.33),
+              child: color == null
+                  ? Icon(icon, size: size * 0.18, color: kMuted)
+                  : _PressedIcon(icon, trophyShades(color!),
+                      size: size * 0.18),
             ),
             if (crowns > 0)
               Positioned(
@@ -113,7 +152,7 @@ class _Crown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: BakedPaint(
+        child: CustomPaint(
           painter: const _CrownPainter(),
           child: LayoutBuilder(
             builder: (context, box) => Padding(
@@ -187,8 +226,8 @@ class _CrownPainter extends CustomPainter {
 
 /// Draws the cup as if it stood in front of you, a little below your eyes, with
 /// a lamp at the top left.
-class _CupPainter extends CustomPainter {
-  const _CupPainter(this.color);
+class CupPainter extends CustomPainter {
+  const CupPainter(this.color);
 
   final TrophyColor? color;
 
@@ -355,14 +394,7 @@ class _CupPainter extends CustomPainter {
     ..color = color;
 
   @override
-  bool shouldRepaint(_CupPainter old) => old.color != color;
-
-  @override
-  bool operator ==(Object other) =>
-      other is _CupPainter && other.color == color;
-
-  @override
-  int get hashCode => Object.hash(_CupPainter, color);
+  bool shouldRepaint(CupPainter old) => old.color != color;
 }
 
 /// A thick coin with a raised edge.
