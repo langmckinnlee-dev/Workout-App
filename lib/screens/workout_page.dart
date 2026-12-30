@@ -1,15 +1,16 @@
-import 'package:flutter_application_1/data/app_store.dart';
-import 'package:flutter_application_1/models/cardio_effort.dart';
-import 'package:flutter_application_1/widgets/exercise_card.dart';
-import 'package:flutter_application_1/models/routine.dart';
-import 'package:flutter_application_1/models/workout.dart';
-import 'package:flutter_application_1/models/workout_summary.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_store.dart';
+import '../models/cardio_effort.dart';
+import '../models/routine.dart';
+import '../models/workout.dart';
+import '../models/workout_summary.dart';
+import '../theme.dart';
 import '../widgets/add_exercise_sheet.dart';
 import '../widgets/card_wheel.dart';
 import '../widgets/cardio_dialog.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/exercise_card.dart';
 import '../widgets/finish_sheet.dart';
 import '../widgets/friend_actions.dart';
 import '../widgets/live_builder.dart';
@@ -17,9 +18,6 @@ import '../widgets/progress_sheet.dart';
 import '../widgets/reorder_sheet.dart';
 import '../widgets/ui.dart';
 import '../widgets/workout_timer_bar.dart';
-
-import '../theme.dart';
-
 
 /// Lets the user pick an exercise and adds it to the workout on [date]. False
 /// if they closed the picker instead.

@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_application_1/services/auth_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/consent_checks.dart';
 import '../widgets/ui.dart';

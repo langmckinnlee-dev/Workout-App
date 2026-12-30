@@ -10,6 +10,7 @@ import '../models/workout_summary.dart';
 import '../theme.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/friend_actions.dart';
+import '../widgets/load_failed.dart';
 import '../widgets/ui.dart';
 
 /// A friend's last workouts, next to the user's own week.
@@ -92,27 +93,12 @@ class _FriendPageState extends State<FriendPage> {
         ),
       );
 
-  Widget _failed() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                "Their workouts couldn't be loaded. Check your internet "
-                'connection. They may also have removed you as a friend.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => setState(() {
-                  _workouts = _load();
-                }),
-                child: const Text('Try again'),
-              ),
-            ],
-          ),
-        ),
+  Widget _failed() => LoadFailed(
+        "Their workouts couldn't be loaded. Check your internet connection. "
+        'They may also have removed you as a friend.',
+        onRetry: () => setState(() {
+          _workouts = _load();
+        }),
       );
 
   /// Both people's last 7 days, side by side.

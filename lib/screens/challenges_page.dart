@@ -10,6 +10,7 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/duel_card.dart';
 import '../widgets/friend_actions.dart';
 import '../widgets/live_builder.dart';
+import '../widgets/load_failed.dart';
 import '../widgets/ui.dart';
 import 'friend_page.dart';
 import 'wheel_page.dart';
@@ -39,39 +40,24 @@ class ChallengesPage extends StatelessWidget {
           ),
           if (store.isOn) _menu(context),
         ]),
-        body: PageBody(
-          child: store.failed
-              ? _failed()
-              : !store.loaded
-                  ? const Center(child: CircularProgressIndicator())
-                  : store.isOn
-                      ? _content(context)
-                      : _TurnOn(name?.trim().split(' ').first ?? ''),
-        ),
+        body: PageBody(child: _body(context)),
       ),
     );
   }
 
-  Widget _failed() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                "Friends and challenges couldn't be loaded. Your own workouts "
-                'are fine. Check your internet connection and try again.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: FriendsStore.instance.retry,
-                child: const Text('Try again'),
-              ),
-            ],
-          ),
-        ),
+  Widget _body(BuildContext context) {
+    final store = FriendsStore.instance;
+    if (store.failed) {
+      return LoadFailed(
+        "Friends and challenges couldn't be loaded. Your own workouts are "
+        'fine. Check your internet connection and try again.',
+        onRetry: store.retry,
       );
+    }
+    if (!store.loaded) return const Center(child: CircularProgressIndicator());
+    if (!store.isOn) return _TurnOn(name?.trim().split(' ').first ?? '');
+    return _content(context);
+  }
 
   Widget _menu(BuildContext context) => PopupMenuButton<void>(
         tooltip: 'Options',
@@ -218,66 +204,31 @@ class ChallengesPage extends StatelessWidget {
         Text('Friends', style: Theme.of(context).textTheme.titleLarge),
         gap,
         for (final f in friends) ...[
-          Panel(
-            padding: const EdgeInsets.all(14),
+          _FriendRow(
+            f.name,
+            'See workouts',
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => FriendPage(friend: f))),
-            child: Row(
-              children: [
-                FriendBadge(f.name),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(f.name,
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w700)),
-                      const Text('See workouts',
-                          style: TextStyle(color: kMuted)),
-                    ],
-                  ),
-                ),
-                if (store.duelWith(f) == null)
-                  FilledButton(
+            end: store.duelWith(f) == null
+                ? FilledButton(
                     style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 14)),
                     onPressed: () => _challenge(context, f),
                     child: const Text('Challenge'),
                   )
-                else
-                  const Icon(Icons.chevron_right, color: kMuted),
-              ],
-            ),
+                : const Icon(Icons.chevron_right, color: kMuted),
           ),
           gap,
         ],
         for (final f in waiting) ...[
-          Panel(
+          _FriendRow(
+            f.name,
+            "Hasn't accepted yet",
             padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-            child: Row(
-              children: [
-                FriendBadge(f.name),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(f.name,
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w700)),
-                      const Text("Hasn't accepted yet",
-                          style: TextStyle(color: kMuted)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: kMuted),
-                  tooltip: 'Take back request',
-                  onPressed: () =>
-                      doWithFriends(context, () => store.remove(f)),
-                ),
-              ],
+            end: IconButton(
+              icon: const Icon(Icons.close, size: 20, color: kMuted),
+              tooltip: 'Take back request',
+              onPressed: () => doWithFriends(context, () => store.remove(f)),
             ),
           ),
           gap,
@@ -302,6 +253,49 @@ class ChallengesPage extends StatelessWidget {
                 style: const TextStyle(fontSize: 16, height: 1.4),
               ),
             ),
+          ],
+        ),
+      );
+}
+
+/// A friend, or someone who was asked to be one.
+class _FriendRow extends StatelessWidget {
+  const _FriendRow(
+    this.name,
+    this.text, {
+    required this.end,
+    this.onTap,
+    this.padding = const EdgeInsets.all(14),
+  });
+
+  final String name;
+  final String text;
+
+  /// What is on the right.
+  final Widget end;
+  final VoidCallback? onTap;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        padding: padding,
+        onTap: onTap,
+        child: Row(
+          children: [
+            FriendBadge(name),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name,
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w700)),
+                  Text(text, style: const TextStyle(color: kMuted)),
+                ],
+              ),
+            ),
+            end,
           ],
         ),
       );

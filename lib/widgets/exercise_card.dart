@@ -1,19 +1,21 @@
-import 'package:flutter_application_1/data/set_drafts.dart';
-import 'package:flutter_application_1/data/workout_timer.dart';
-import 'package:flutter_application_1/models/cardio.dart';
-import 'package:flutter_application_1/models/cardio_effort.dart';
-import 'package:flutter_application_1/models/history.dart';
-import 'package:flutter_application_1/models/muscle.dart';
-import 'package:flutter_application_1/models/plates.dart';
-import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/set_drafts.dart';
+import '../data/workout_timer.dart';
+import '../models/cardio.dart';
+import '../models/cardio_effort.dart';
+import '../models/history.dart';
+import '../models/muscle.dart';
+import '../models/plates.dart';
+import '../models/workout.dart';
 import '../theme.dart';
 import 'cardio_log.dart';
 import 'celebration.dart';
 import 'confirm_dialog.dart';
+import 'equipment_chip.dart';
 import 'muscle_sheet.dart';
 import 'plates_sheet.dart';
+import 'set_box.dart';
 import 'set_fields.dart';
 import 'ui.dart';
 
@@ -87,13 +89,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
   /// True while asking whether to delete this exercise.
   bool _askingToDelete = false;
 
-  String _intensityLabel(int i) {
-    if (i <= 3) return 'Easy';
-    if (i <= 5) return 'Moderate';
-    if (i <= 7) return 'Hard';
-    if (i <= 9) return 'Very hard';
-    return 'Max effort';
-  }
+  /// What an intensity from 1 to 10 is called.
+  static (String, Color) _effort(int intensity) => switch (intensity) {
+        <= 3 => ('Easy', kGreen),
+        <= 5 => ('Moderate', kBlue),
+        <= 7 => ('Hard', kOrange),
+        <= 9 => ('Very hard', kOrange),
+        _ => ('Max effort', kRed),
+      };
 
   void _addSet() => setState(_newDraft);
 
@@ -312,244 +315,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
     widget.onChanged?.call();
   }
 
-  /// Shows how a set ended. Tap it to change that.
-  Widget _outcomeButton(
-    SetOutcome value,
-    ValueChanged<SetOutcome> onSelected, {
-    bool missedOnly = false,
-  }) {
-    final (icon, color) = switch (value) {
-      SetOutcome.completed => (Icons.check, kMuted),
-      SetOutcome.toFailure => (Icons.whatshot, kOrange),
-      SetOutcome.missed => (Icons.block, kRed),
-    };
-    return PopupMenuButton<SetOutcome>(
-      tooltip: 'Set result',
-      initialValue: value,
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        for (final o in SetOutcome.values)
-          PopupMenuItem(
-            value: o,
-            enabled: !missedOnly || o == SetOutcome.missed,
-            child: Text(o.label),
-          ),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                value.label,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: color, fontSize: 14, fontWeight: FontWeight.w500),
-              ),
-            ),
-            Icon(Icons.arrow_drop_down, size: 18, color: color),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _numberBadge(int number, {required bool saved}) => Container(
-        width: 34,
-        height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: saved ? _color.withValues(alpha: 0.25) : kLine,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Text('$number',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-      );
-
-  /// The blank box for one set that hasn't been saved.
-  Widget _draftBox(int number, SetDraft d) {
-    return Container(
-      key: ObjectKey(d),
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 0, 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: _isTiming(d) ? kBlue : kLine, width: 2),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          _numberBadge(number, saved: false),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SetFields(
-                  draft: d,
-                  bodyweight: exercise.bodyweight,
-                  bothSides: exercise.unilateral,
-                  onChanged: () => setState(() {}),
-                ),
-                _outcomeButton(
-                  d.outcome,
-                  (o) => setState(() {
-                    d.outcome = o;
-                    d.touched = true;
-                  }),
-                ),
-                if (d.restSeconds != null) _timeText('Rest', d.restSeconds!),
-                if (d.setSeconds != null) _timeText('Set', d.setSeconds!),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 18, color: kMuted),
-            tooltip: 'Remove blank set',
-            onPressed: () => _removeDraft(d),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _timeText(String label, int seconds) => Text(
-        '$label ${formatSeconds(seconds)}',
-        style: const TextStyle(color: kMuted, fontSize: 13),
-      );
-
-  /// One line of a set, e.g. "135 lb × 8", after the side name if there is one.
-  Widget _setLine(String side, double weight, int reps) => Row(
-        children: [
-          if (side.isNotEmpty) SideName(side),
-          Flexible(
-            child: Text.rich(
-              TextSpan(
-                text: exercise.loadText(weight),
-                children: [
-                  const TextSpan(text: ' × ', style: TextStyle(color: kMuted)),
-                  TextSpan(text: '$reps'),
-                ],
-              ),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
-          ),
-        ],
-      );
-
-  /// A boxed row for one logged set.
-  Widget _setBox(int i, {required bool isBest}) {
-    final s = exercise.sets[i];
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 0, 6),
-      decoration: BoxDecoration(
-        color: kSurfaceHigh,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          _numberBadge(i + 1, saved: true),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Tooltip(
-                        message: 'Edit set',
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => _editSet(i),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: Column(
-                                    children: [
-                                      _setLine(s.isUnilateral ? 'Left' : '',
-                                          s.weight, s.reps),
-                                      if (s.isUnilateral)
-                                        _setLine('Right', s.rightWeight!,
-                                            s.rightReps!),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.edit, size: 15, color: kMuted),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _outcomeButton(
-                          s.outcome,
-                          (o) {
-                            setState(() => s.outcome = o);
-                            widget.onChanged?.call();
-                          },
-                          // A set with no reps can't have been completed.
-                          missedOnly: !s.hasReps,
-                        ),
-                      ),
-                    ),
-                    if (isBest)
-                      const Tooltip(
-                        message: 'Personal best',
-                        child:
-                            Icon(Icons.emoji_events, color: kOrange, size: 22),
-                      ),
-                    if (s.setSeconds != null) ...[
-                      const SizedBox(width: 8),
-                      const Icon(Icons.timer_outlined, size: 14, color: kMuted),
-                      const SizedBox(width: 4),
-                      Text(
-                        formatSeconds(s.setSeconds!),
-                        style: const TextStyle(color: kMuted, fontSize: 13),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 18, color: kMuted),
-            tooltip: 'Delete set',
-            onPressed: () => _deleteSet(i),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// "Rest 1:30" with a line on each side, shown between two sets.
-  Widget _restLine(int seconds) => Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Row(
-          children: [
-            const Expanded(child: Divider(height: 1)),
-            const SizedBox(width: 10),
-            _timeText('Rest', seconds),
-            const SizedBox(width: 10),
-            const Expanded(child: Divider(height: 1)),
-          ],
-        ),
-      );
-
   /// The color of the body area this exercise mainly works, or of cardio.
   Color get _color => isCardio(exercise)
       ? kCardioColor
@@ -602,11 +367,31 @@ class _ExerciseCardState extends State<ExerciseCard> {
               )
             else ...[
               for (final (i, s) in exercise.sets.indexed) ...[
-                if (s.restSeconds != null) _restLine(s.restSeconds!),
-                _setBox(i, isBest: i == bestIndex),
+                if (s.restSeconds != null) RestLine(s.restSeconds!),
+                SetBox(
+                  number: i + 1,
+                  set: s,
+                  exercise: exercise,
+                  color: _color,
+                  isBest: i == bestIndex,
+                  onEdit: () => _editSet(i),
+                  onDelete: () => _deleteSet(i),
+                  onOutcome: (outcome) {
+                    setState(() => s.outcome = outcome);
+                    widget.onChanged?.call();
+                  },
+                ),
               ],
-              for (var i = 0; i < _drafts.length; i++)
-                _draftBox(exercise.sets.length + i + 1, _drafts[i]),
+              for (final (i, d) in _drafts.indexed)
+                DraftBox(
+                  key: ObjectKey(d),
+                  number: exercise.sets.length + i + 1,
+                  draft: d,
+                  exercise: exercise,
+                  isTiming: _isTiming(d),
+                  onChanged: () => setState(() {}),
+                  onRemove: () => _removeDraft(d),
+                ),
               const SizedBox(height: 12),
               _actions(),
               const SizedBox(height: 18),
@@ -876,7 +661,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
         Wrap(
           spacing: 8,
           children: [
-            _equipmentChip(),
+            EquipmentChip(
+              exercise: exercise,
+              custom: widget.customEquipment,
+              onChanged: _setEquipment,
+            ),
             toggle('Bodyweight', exercise.bodyweight,
                 (v) => exercise.bodyweight = v),
             toggle('Left / right', exercise.unilateral,
@@ -922,7 +711,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       heaviest(widget.last?.sets ?? const [])?.weight ??
       135;
 
-  void _setEquipment(Equipment? equipment, [String? custom]) {
+  void _setEquipment(Equipment? equipment, String? custom) {
     setState(() {
       exercise.equipment = equipment;
       exercise.customEquipment = custom;
@@ -930,100 +719,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
     _setupChanged();
   }
 
-  /// Asks for the name of equipment that isn't in the list.
-  Future<void> _typeEquipment() async {
-    var text = exercise.customEquipment ?? '';
-    final typed = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final name = text.trim();
-          void done() => Navigator.pop(ctx, name);
-          return AlertDialog(
-            title: const Text('Other equipment'),
-            content: TextFormField(
-              initialValue: text,
-              autofocus: true,
-              maxLength: 30,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onChanged: (v) => setDialogState(() => text = v),
-              onFieldSubmitted: (_) => name.isEmpty ? null : done(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: name.isEmpty ? null : done,
-                child: const Text('Use'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (typed == null || !mounted) return;
-
-    // Typing a name that already exists picks that one.
-    bool same(String other) => other.toLowerCase() == typed.toLowerCase();
-    final builtIn = Equipment.values.where((e) => same(e.label)).firstOrNull;
-    if (builtIn != null) return _setEquipment(builtIn);
-    _setEquipment(Equipment.other,
-        widget.customEquipment.where(same).firstOrNull ?? typed);
-  }
-
-  Widget _equipmentChip() {
-    final current = exercise.equipmentName;
-    PopupMenuItem<void> item(String? name, VoidCallback onTap,
-            {String? label}) =>
-        PopupMenuItem(
-          onTap: onTap,
-          child: Text(
-            label ?? name!,
-            style: TextStyle(
-                color: name == current ? kBlue : Colors.white,
-                fontWeight: FontWeight.w600),
-          ),
-        );
-
-    return PopupMenuButton<void>(
-      tooltip: 'Choose equipment',
-      itemBuilder: (_) => [
-        item(null, () => _setEquipment(null), label: 'No equipment set'),
-        for (final e in Equipment.values)
-          if (e != Equipment.other) item(e.label, () => _setEquipment(e)),
-        for (final name in widget.customEquipment)
-          item(name, () => _setEquipment(Equipment.other, name)),
-        item(Equipment.other.label, _typeEquipment, label: 'Other...'),
-      ],
-      child: Chip(
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(current ?? 'Equipment',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            const Icon(Icons.arrow_drop_down, size: 20),
-          ],
-        ),
-        labelStyle: const TextStyle(
-            color: Colors.white, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-
   Widget _intensity() {
     final value = exercise.intensity;
-    final color = value <= 3
-        ? kGreen
-        : value <= 5
-            ? kBlue
-            : value <= 9
-                ? kOrange
-                : kRed;
+    final (label, color) = _effort(value);
     return Column(
       children: [
         Row(
@@ -1032,7 +730,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               child: Text('Intensity', style: TextStyle(color: kMuted)),
             ),
             Text(
-              '$value / 10 · ${_intensityLabel(value)}',
+              '$value / 10 · $label',
               style: TextStyle(color: color, fontWeight: FontWeight.w700),
             ),
           ],
@@ -1046,7 +744,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           inactiveColor: kSurfaceHigh,
           label: '$value',
           semanticFormatterCallback: (v) =>
-              'Intensity ${v.round()} of 10, ${_intensityLabel(v.round())}',
+              'Intensity ${v.round()} of 10, ${_effort(v.round()).$1}',
           onChanged: (v) => setState(() => exercise.intensity = v.round()),
           onChangeEnd: (_) => widget.onChanged?.call(),
         ),

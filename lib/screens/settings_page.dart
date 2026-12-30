@@ -1,10 +1,10 @@
-import 'package:flutter_application_1/data/app_store.dart';
-import 'package:flutter_application_1/data/friends_store.dart';
-import 'package:flutter_application_1/models/workout.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_store.dart';
+import '../data/friends_store.dart';
 import '../legal/legal_text.dart';
+import '../models/workout.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/delete_account.dart';
@@ -76,12 +76,13 @@ class SettingsPage extends StatelessWidget {
         content: Text('Copied. Paste it into a note or file to keep it.')));
   }
 
+  static const _title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
+  static const _value =
+      TextStyle(color: kBlue, fontSize: 16, fontWeight: FontWeight.w700);
+
   @override
   Widget build(BuildContext context) {
     final store = AppStore.instance;
-    const title = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
-    const value = TextStyle(
-        color: kBlue, fontSize: 16, fontWeight: FontWeight.w700);
     const gap = SizedBox(height: 14);
 
     return Scaffold(
@@ -93,190 +94,51 @@ class SettingsPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              if (name != null || email != null) ...[
-                Panel(
-                  child: Row(
-                    children: [
-                      const IconBadge(Icons.person, size: 56),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (name != null) Text(name!, style: title),
-                            if (email != null)
-                              Text(email!,
-                                  style: const TextStyle(color: kMuted)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                gap,
-              ],
-              Panel(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const IconBadge(Icons.local_fire_department,
-                            color: kOrange),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Text('Weekly workout goal', style: title),
-                        ),
-                        Text('${store.weeklyGoal} a week', style: value),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Slider(
-                      value: store.weeklyGoal.toDouble(),
-                      min: 1,
-                      max: 7,
-                      divisions: 6,
-                      inactiveColor: kSurfaceHigh,
-                      label: '${store.weeklyGoal}',
-                      semanticFormatterCallback: (v) =>
-                          'Weekly workout goal, ${v.round()} workouts',
-                      onChanged: (v) => store.setWeeklyGoal(v.round()),
-                    ),
-                  ],
-                ),
+              if (name != null || email != null) ...[_account(), gap],
+              _goal(
+                icon: const IconBadge(Icons.local_fire_department,
+                    color: kOrange),
+                title: 'Weekly workout goal',
+                shown: '${store.weeklyGoal} a week',
+                unit: 'workouts',
+                value: store.weeklyGoal,
+                max: 7,
+                onChanged: store.setWeeklyGoal,
               ),
               gap,
-              Panel(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        const IconBadge(Icons.water_drop),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Text('Daily water goal', style: title),
-                        ),
-                        Text('${store.waterGoal} glasses', style: value),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Slider(
-                      value: store.waterGoal.toDouble(),
-                      min: 1,
-                      max: 16,
-                      divisions: 15,
-                      inactiveColor: kSurfaceHigh,
-                      label: '${store.waterGoal}',
-                      semanticFormatterCallback: (v) =>
-                          'Daily water goal, ${v.round()} glasses',
-                      onChanged: (v) => store.setWaterGoal(v.round()),
-                    ),
-                  ],
-                ),
+              _goal(
+                icon: const IconBadge(Icons.water_drop),
+                title: 'Daily water goal',
+                shown: '${store.waterGoal} glasses',
+                unit: 'glasses',
+                value: store.waterGoal,
+                max: 16,
+                onChanged: store.setWaterGoal,
               ),
               gap,
-              Panel(
-                onTap: () => store.weightLog.isEmpty
-                    ? _editBodyWeight(context)
-                    : showWeightSheet(context, () => _editBodyWeight(context)),
-                child: Row(
-                  children: [
-                    const IconBadge(Icons.monitor_weight, color: kGreen),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Body weight', style: title),
-                          Text(
-                            'Tap to enter it or see how it changed. Counts '
-                            'toward volume in bodyweight exercises. Changing '
-                            'it only affects new sets.',
-                            style: TextStyle(color: kMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      store.bodyWeight == null
-                          ? 'Not set'
-                          : '${formatWeight(store.bodyWeight!)} lb',
-                      style: value,
-                    ),
-                  ],
-                ),
-              ),
+              _bodyWeight(context, store),
               // Add more settings here (units, reminders, etc.)
               gap,
               // main.dart shows the login page once signed out.
-              const Panel(
-                onTap: AuthService.signOut,
-                child: Row(
-                  children: [
-                    IconBadge(Icons.logout, color: kRed),
-                    SizedBox(width: 14),
-                    Text('Log off', style: title),
-                  ],
-                ),
-              ),
+              _action(const IconBadge(Icons.logout, color: kRed), 'Log off',
+                  onTap: AuthService.signOut),
               gap,
-              Panel(
-                onTap: () => _copyData(context),
-                child: const Row(
-                  children: [
-                    IconBadge(Icons.copy),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Copy my data', style: title),
-                          Text(
-                              'Your log, settings, friends, name and email, '
-                              'as text.',
-                              style: TextStyle(color: kMuted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _action(const IconBadge(Icons.copy), 'Copy my data',
+                  text: 'Your log, settings, friends, name and email, as text.',
+                  onTap: () => _copyData(context)),
               gap,
-              Panel(
-                onTap: () => deleteAccount(context),
-                child: const Row(
-                  children: [
-                    IconBadge(Icons.delete_forever, color: kRed),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Delete my account', style: title),
-                          Text('Deletes your workouts and everything else.',
-                              style: TextStyle(color: kMuted)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _action(const IconBadge(Icons.delete_forever, color: kRed),
+                  'Delete my account',
+                  text: 'Deletes your workouts and everything else.',
+                  onTap: () => deleteAccount(context)),
               const SizedBox(height: 8),
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final doc in kLegalDocuments)
-                    TextButton(
-                      onPressed: () => openLegal(context, doc),
-                      child: Text(doc.title),
-                    ),
-                  TextButton(
-                    onPressed: () => showLicensePage(
-                        context: context, applicationName: 'LiftLog'),
-                    child: const Text('Open source licenses'),
-                  ),
-                ],
-              ),
+              LegalLinks(more: [
+                TextButton(
+                  onPressed: () => showLicensePage(
+                      context: context, applicationName: 'LiftLog'),
+                  child: const Text('Open source licenses'),
+                ),
+              ]),
               const SizedBox(height: 8),
               const Text(
                 kContact,
@@ -289,4 +151,114 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
+
+  Widget _account() => Panel(
+        child: Row(
+          children: [
+            const IconBadge(Icons.person, size: 56),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (name != null) Text(name!, style: _title),
+                  if (email != null)
+                    Text(email!, style: const TextStyle(color: kMuted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// A goal from 1 to [max], with a slider to change it.
+  Widget _goal({
+    required Widget icon,
+    required String title,
+    required String shown,
+    required String unit,
+    required int value,
+    required int max,
+    required ValueChanged<int> onChanged,
+  }) =>
+      Panel(
+        child: Column(
+          children: [
+            Row(
+              children: [
+                icon,
+                const SizedBox(width: 14),
+                Expanded(child: Text(title, style: _title)),
+                Text(shown, style: _value),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Slider(
+              value: value.toDouble(),
+              min: 1,
+              max: max.toDouble(),
+              divisions: max - 1,
+              inactiveColor: kSurfaceHigh,
+              label: '$value',
+              semanticFormatterCallback: (v) => '$title, ${v.round()} $unit',
+              onChanged: (v) => onChanged(v.round()),
+            ),
+          ],
+        ),
+      );
+
+  Widget _bodyWeight(BuildContext context, AppStore store) => Panel(
+        onTap: () => store.weightLog.isEmpty
+            ? _editBodyWeight(context)
+            : showWeightSheet(context, () => _editBodyWeight(context)),
+        child: Row(
+          children: [
+            const IconBadge(Icons.monitor_weight, color: kGreen),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Body weight', style: _title),
+                  Text(
+                    'Tap to enter it or see how it changed. Counts toward '
+                    'volume in bodyweight exercises. Changing it only affects '
+                    'new sets.',
+                    style: TextStyle(color: kMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              store.bodyWeight == null
+                  ? 'Not set'
+                  : '${formatWeight(store.bodyWeight!)} lb',
+              style: _value,
+            ),
+          ],
+        ),
+      );
+
+  Widget _action(Widget icon, String title,
+          {String? text, required VoidCallback onTap}) =>
+      Panel(
+        onTap: onTap,
+        child: Row(
+          children: [
+            icon,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: _title),
+                  if (text != null)
+                    Text(text, style: const TextStyle(color: kMuted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }

@@ -116,16 +116,11 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
           final goal = resting ? widget.restGoal : null;
           final seconds = timer.elapsed.inSeconds;
           final go = goal != null && seconds >= goal;
-          final color = go ? kOrange : timer.isTimingSet
-              ? kBlue
-              : cardio
-                  ? kOrange
-                  : kGreen;
-          final label = switch ((timer.isTimingSet, cardio)) {
-            (true, true) => 'Cardio',
-            (true, false) => 'Set',
-            (false, true) => 'Paused',
-            (false, false) => 'Rest',
+          final (label, color) = switch ((timer.isTimingSet, cardio)) {
+            (true, true) => ('Cardio', kBlue),
+            (true, false) => ('Set', kBlue),
+            (false, true) => ('Paused', kOrange),
+            (false, false) => go ? ('Go!', kOrange) : ('Rest', kGreen),
           };
           final bar = Container(
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -140,7 +135,7 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${go ? 'Go!' : label}  ${formatSeconds(seconds)}',
+                    '$label  ${formatSeconds(seconds)}',
                     style: TextStyle(
                       color: color,
                       fontSize: 24,

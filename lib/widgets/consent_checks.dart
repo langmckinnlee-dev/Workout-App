@@ -38,16 +38,7 @@ class _ConsentChecksState extends State<ConsentChecks> {
           children: [
             _box(kAgreeTerms, _terms, (v) => _terms = v),
             _box(kAgreeHealth, _health, (v) => _health = v),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                for (final doc in kLegalDocuments)
-                  TextButton(
-                    onPressed: () => openLegal(context, doc),
-                    child: Text(doc.title),
-                  ),
-              ],
-            ),
+            const LegalLinks(),
           ],
         ),
       );

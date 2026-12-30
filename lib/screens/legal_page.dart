@@ -46,3 +46,23 @@ class LegalPage extends StatelessWidget {
         ),
       );
 }
+
+/// Opens each of the legal texts, with [more] buttons after them.
+class LegalLinks extends StatelessWidget {
+  const LegalLinks({super.key, this.more = const []});
+
+  final List<Widget> more;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          for (final doc in kLegalDocuments)
+            TextButton(
+              onPressed: () => openLegal(context, doc),
+              child: Text(doc.title),
+            ),
+          ...more,
+        ],
+      );
+}

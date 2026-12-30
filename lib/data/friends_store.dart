@@ -100,13 +100,12 @@ class FriendsStore extends ChangeNotifier {
   /// the ones that end first.
   List<Duel> get duels {
     final now = DateTime.now();
-    int order(Duel d) => isMyTurn(d)
-        ? 0
-        : d.isOver(now)
-            ? 2
-            : d.hasStarted
-                ? 1
-                : 3;
+    int order(Duel d) {
+      if (isMyTurn(d)) return 0;
+      if (d.isOver(now)) return 2;
+      return d.hasStarted ? 1 : 3;
+    }
+
     return [..._duels]..sort((a, b) {
         final byOrder = order(a).compareTo(order(b));
         return byOrder != 0

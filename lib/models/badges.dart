@@ -465,6 +465,18 @@ int _sameSets(List<SetEntry> sets) {
   return most;
 }
 
+/// What was done on one day, while [_Counter] goes through its exercises.
+class _Day {
+  _Day(this.date);
+
+  final DateTime date;
+  final names = <String>{};
+  final cardio = <_Count>{};
+  final bests = <ComparableKey, ({double weight, int reps})>{};
+  var sets = 0;
+  var hadCardio = false;
+}
+
 /// How far the user is with everything that is counted, day by day.
 class _Counter {
   _Counter(this.bodyWeights, this.weighed);
@@ -505,177 +517,207 @@ class _Counter {
   final weekRegions = <BodyRegion>{};
 
   /// Adds a day, which has to be later than the ones before.
-  void addDay(DateTime day, List<Exercise> exercises) {
-    void rememberFailed(Exercise e) {
-      for (final s in e.sets) {
-        if (s.outcome == SetOutcome.missed && !s.hasReps && s.weight > 0) {
-          failed.update(comparableKey(e), (w) => math.min(w, s.weight),
-              ifAbsent: () => s.weight);
-        }
-      }
-    }
-
+  void addDay(DateTime date, List<Exercise> exercises) {
     final done = <Exercise>[];
     for (final e in exercises) {
       // Failed attempts are remembered, even if nothing else was done.
-      e.isDone ? done.add(e) : rememberFailed(e);
+      e.isDone ? done.add(e) : _rememberFailed(e);
     }
     if (done.isEmpty) return;
 
-    // ---- The day ----
+    _countDate(date);
+    final day = _Day(date);
+    for (final e in done) {
+      _countExercise(e, day);
+    }
+    _countDay(day);
+    _countTypes(done);
+    _countRecords(day);
+    _countBigThree();
+  }
+
+  void _rememberFailed(Exercise e) {
+    for (final s in e.sets) {
+      if (s.outcome == SetOutcome.missed && !s.hasReps && s.weight > 0) {
+        failed.update(comparableKey(e), (w) => math.min(w, s.weight),
+            ifAbsent: () => s.weight);
+      }
+    }
+  }
+
+  void _countDate(DateTime date) {
     add(_Count.days);
-    if (lastDay case final last? when daysBetween(last, day) > 14) {
+    if (lastDay case final last? when daysBetween(last, date) > 14) {
       add(_Count.comebacks);
     }
-    lastDay = day;
-    most(_Count.daysSinceFirst, daysBetween(firstDay ??= day, day));
-    if (weekStart(day) case final start when start != week) {
-      final last = week;
-      weeks = last != null && daysBetween(last, start) == 7 ? weeks + 1 : 1;
-      most(_Count.weeksInARow, weeks);
-      week = start;
-      weekTypes.clear();
-      weekCardio.clear();
-      weekRegions.clear();
+    lastDay = date;
+    most(_Count.daysSinceFirst, daysBetween(firstDay ??= date, date));
+    if (weekStart(date) case final start when start != week) {
+      _startWeek(start);
     }
-    weekdays.add(day.weekday);
-    seasons.add(day.month % 12 ~/ 3);
-    final months = (monthsIn[day.year] ??= {})..add(day.month);
+    weekdays.add(date.weekday);
+    seasons.add(date.month % 12 ~/ 3);
+    final months = (monthsIn[date.year] ??= {})..add(date.month);
     most(_Count.monthsInYear, months.length);
-    if (day.month == 1 && day.day == 1) add(_Count.newYear);
-    if (day.month == 10 && day.day == 31) add(_Count.halloween);
-    if (day.weekday == DateTime.friday && day.day == 13) add(_Count.friday13);
-    if (day.weekday == DateTime.monday) add(_Count.mondays);
-    if (day.weekday >= DateTime.saturday) {
+    if (date.month == 1 && date.day == 1) add(_Count.newYear);
+    if (date.month == 10 && date.day == 31) add(_Count.halloween);
+    if (date.weekday == DateTime.friday && date.day == 13) {
+      add(_Count.friday13);
+    }
+    if (date.weekday == DateTime.monday) add(_Count.mondays);
+    if (date.weekday >= DateTime.saturday) {
       // Its Saturday.
-      weekends.add(DateTime(
-          day.year, day.month, day.day - (day.weekday - DateTime.saturday)));
+      weekends.add(DateTime(date.year, date.month,
+          date.day - (date.weekday - DateTime.saturday)));
     }
+  }
 
-    // ---- Its exercises ----
-    final dayNames = <String>{};
-    final dayCardio = <_Count>{};
-    final dayBests = <ComparableKey, ({double weight, int reps})>{};
-    var daySets = 0;
-    var hadCardio = false;
+  void _startWeek(DateTime start) {
+    final last = week;
+    weeks = last != null && daysBetween(last, start) == 7 ? weeks + 1 : 1;
+    most(_Count.weeksInARow, weeks);
+    week = start;
+    weekTypes.clear();
+    weekCardio.clear();
+    weekRegions.clear();
+  }
 
-    for (final e in done) {
-      final traits = _Traits.of(e);
-      dayNames.add(e.key);
-      add(_Count.weight, e.volume);
-      if (e.equipmentKey case final key?) equipment.add(key);
-      if (e.note?.trim().isNotEmpty ?? false) notes.add(e.key);
-      if (e.intensity <= 5) add(_Count.easyExercises);
-      if (!_presetNames.contains(e.key)) add(_Count.ownExercises);
+  void _countExercise(Exercise e, _Day day) {
+    final traits = _Traits.of(e);
+    day.names.add(e.key);
+    add(_Count.weight, e.volume);
+    if (e.equipmentKey case final key?) equipment.add(key);
+    if (e.note?.trim().isNotEmpty ?? false) notes.add(e.key);
+    if (e.intensity <= 5) add(_Count.easyExercises);
+    if (!_presetNames.contains(e.key)) add(_Count.ownExercises);
 
-      final cardio = isCardio(e);
-      if (cardio) {
-        hadCardio = true;
-        dayCardio.addAll(traits.cardio);
-        add(_Count.cardioHours, e.seconds / 3600);
-        most(_Count.cardioMinutes, e.seconds / 60);
-        add(_Count.miles, e.meters / DistanceUnit.miles.inMeters);
-        if (traits.cardio.contains(_Count.runDays)) {
-          // 3.1 miles is a 5K too.
-          double rounded(DistanceUnit unit) =>
-              (e.meters / unit.inMeters * 10).round() / 10;
-          most(_Count.runKilometers, rounded(DistanceUnit.kilometers));
-          most(_Count.runMiles, rounded(DistanceUnit.miles));
-        }
-      }
-      if (traits.plank) {
-        for (final s in e.sets) {
-          most(_Count.plankSeconds, s.setSeconds ?? 0);
-        }
-      }
-      if (e.isTimed) continue;
-
-      final helped = e.equipment == Equipment.machine ||
-          e.equipment == Equipment.band;
-      final isBarbell = e.equipment == null ||
-          e.equipment == Equipment.barbell ||
-          (e.equipment == Equipment.trapBar &&
-              traits.bigLift == _Count.deadlift);
-      final key = comparableKey(e);
-      final failedBefore = failed[key] ?? double.infinity;
-      var sets = 0;
+    final cardio = isCardio(e);
+    if (cardio) _countCardio(e, traits, day);
+    if (traits.plank) {
       for (final s in e.sets) {
-        if (!s.hasReps) continue;
-        sets++;
-        final right = s.rightReps ?? 0;
-        final all = s.reps + right;
-        final longest = math.max(s.reps, right);
-        final weight = math.max(s.reps > 0 ? s.weight : 0.0,
-            right > 0 ? s.rightWeight ?? 0.0 : 0.0);
-        add(_Count.reps, all);
-        most(_Count.repsInSet, longest);
-        most(_Count.heaviest, weight);
-        if (s.isUnilateral) add(_Count.oneSideSets);
-        if ((s.restSeconds ?? 0) > 0) add(_Count.timedRests);
-        if (traits.pullUp && !helped) {
-          add(_Count.pullUps, all);
-          most(_Count.pullUpsInSet, longest);
-          if (e.bodyweight) most(_Count.pullUpWeight, weight);
-        }
-        if (traits.pushUp && !helped) {
-          add(_Count.pushUps, all);
-          most(_Count.pushUpsInSet, longest);
-        }
-        if (traits.dip && !helped) most(_Count.dipsInSet, longest);
-        if (traits.legRaise) most(_Count.legRaisesInSet, longest);
-        if (traits.bigLift case final lift? when isBarbell && !e.bodyweight) {
-          most(lift, weight);
-          final ratio = switch (lift) {
-            _Count.bench => _Count.benchToBody,
-            _Count.squat => _Count.squatToBody,
-            _Count.deadlift => _Count.deadliftToBody,
-            _ => null,
-          };
-          if (ratio != null && weighed.isNotEmpty) {
-            most(ratio, weight / bodyWeightOn(day)!);
-          }
-        }
-        if (weight >= failedBefore) {
-          add(_Count.failedThenLifted);
-        }
+        most(_Count.plankSeconds, s.setSeconds ?? 0);
       }
-      most(_Count.sameSets, _sameSets(e.sets));
-      rememberFailed(e); // for the next workouts
-      daySets += sets;
-      add(_Count.sets, sets);
-      if (e.equipment == Equipment.kettlebell || traits.kettlebell) {
-        add(_Count.kettlebellSets, sets);
-      }
-      if (heaviest(e.sets) case final best?) {
-        final other = dayBests[key];
-        if (other == null || isHeavier(best, other)) dayBests[key] = best;
-      }
-
-      if (cardio) continue;
-      final worked = targetOf(e)?.primary ?? const <MuscleGroup>[];
-      muscles.addAll(worked);
-      final regions = worked.length == 1
-          ? [worked.first.region]
-          : {for (final m in worked) m.region};
-      weekRegions.addAll(regions);
-      for (final region in regions) {
-        add(
-            switch (region) {
-              BodyRegion.chest => _Count.chest,
-              BodyRegion.back => _Count.back,
-              BodyRegion.shoulders => _Count.shoulders,
-              BodyRegion.arms => _Count.arms,
-              BodyRegion.core => _Count.core,
-              BodyRegion.legs => _Count.legs,
-            },
-            sets);
-      }
-      if (worked.contains(MuscleGroup.calves)) add(_Count.calves, sets);
-      if (worked.contains(MuscleGroup.forearms)) add(_Count.forearms, sets);
     }
+    if (e.isTimed) return;
 
-    // ---- What the day adds up to ----
-    for (final name in dayNames) {
+    final sets = _countSets(e, traits, day);
+    if (!cardio) _countMuscles(e, sets);
+  }
+
+  void _countCardio(Exercise e, _Traits traits, _Day day) {
+    day.hadCardio = true;
+    day.cardio.addAll(traits.cardio);
+    add(_Count.cardioHours, e.seconds / 3600);
+    most(_Count.cardioMinutes, e.seconds / 60);
+    add(_Count.miles, e.meters / DistanceUnit.miles.inMeters);
+    if (traits.cardio.contains(_Count.runDays)) {
+      // 3.1 miles is a 5K too.
+      double rounded(DistanceUnit unit) =>
+          (e.meters / unit.inMeters * 10).round() / 10;
+      most(_Count.runKilometers, rounded(DistanceUnit.kilometers));
+      most(_Count.runMiles, rounded(DistanceUnit.miles));
+    }
+  }
+
+  /// Returns how many sets had reps.
+  int _countSets(Exercise e, _Traits traits, _Day day) {
+    final key = comparableKey(e);
+    final failedBefore = failed[key] ?? double.infinity;
+    var sets = 0;
+    for (final s in e.sets) {
+      if (!s.hasReps) continue;
+      sets++;
+      final weight = _countSet(s, e, traits, day.date);
+      if (weight >= failedBefore) add(_Count.failedThenLifted);
+    }
+    most(_Count.sameSets, _sameSets(e.sets));
+    _rememberFailed(e); // for the next workouts
+    day.sets += sets;
+    add(_Count.sets, sets);
+    if (e.equipment == Equipment.kettlebell || traits.kettlebell) {
+      add(_Count.kettlebellSets, sets);
+    }
+    if (heaviest(e.sets) case final best?) {
+      final other = day.bests[key];
+      if (other == null || isHeavier(best, other)) day.bests[key] = best;
+    }
+    return sets;
+  }
+
+  /// Returns the weight that was lifted, on the heavier side if there are two.
+  double _countSet(SetEntry s, Exercise e, _Traits traits, DateTime date) {
+    final helped =
+        e.equipment == Equipment.machine || e.equipment == Equipment.band;
+    final right = s.rightReps ?? 0;
+    final all = s.reps + right;
+    final longest = math.max(s.reps, right);
+    final weight = math.max(s.reps > 0 ? s.weight : 0.0,
+        right > 0 ? s.rightWeight ?? 0.0 : 0.0);
+    add(_Count.reps, all);
+    most(_Count.repsInSet, longest);
+    most(_Count.heaviest, weight);
+    if (s.isUnilateral) add(_Count.oneSideSets);
+    if ((s.restSeconds ?? 0) > 0) add(_Count.timedRests);
+    if (traits.pullUp && !helped) {
+      add(_Count.pullUps, all);
+      most(_Count.pullUpsInSet, longest);
+      if (e.bodyweight) most(_Count.pullUpWeight, weight);
+    }
+    if (traits.pushUp && !helped) {
+      add(_Count.pushUps, all);
+      most(_Count.pushUpsInSet, longest);
+    }
+    if (traits.dip && !helped) most(_Count.dipsInSet, longest);
+    if (traits.legRaise) most(_Count.legRaisesInSet, longest);
+    _countBigLift(e, traits, weight, date);
+    return weight;
+  }
+
+  void _countBigLift(
+      Exercise e, _Traits traits, double weight, DateTime date) {
+    final lift = traits.bigLift;
+    final isBarbell = e.equipment == null ||
+        e.equipment == Equipment.barbell ||
+        (e.equipment == Equipment.trapBar && lift == _Count.deadlift);
+    if (lift == null || !isBarbell || e.bodyweight) return;
+    most(lift, weight);
+    final ratio = switch (lift) {
+      _Count.bench => _Count.benchToBody,
+      _Count.squat => _Count.squatToBody,
+      _Count.deadlift => _Count.deadliftToBody,
+      _ => null,
+    };
+    if (ratio != null && weighed.isNotEmpty) {
+      most(ratio, weight / bodyWeightOn(date)!);
+    }
+  }
+
+  void _countMuscles(Exercise e, int sets) {
+    final worked = targetOf(e)?.primary ?? const <MuscleGroup>[];
+    muscles.addAll(worked);
+    final regions = worked.length == 1
+        ? [worked.first.region]
+        : {for (final m in worked) m.region};
+    weekRegions.addAll(regions);
+    for (final region in regions) {
+      add(
+          switch (region) {
+            BodyRegion.chest => _Count.chest,
+            BodyRegion.back => _Count.back,
+            BodyRegion.shoulders => _Count.shoulders,
+            BodyRegion.arms => _Count.arms,
+            BodyRegion.core => _Count.core,
+            BodyRegion.legs => _Count.legs,
+          },
+          sets);
+    }
+    if (worked.contains(MuscleGroup.calves)) add(_Count.calves, sets);
+    if (worked.contains(MuscleGroup.forearms)) add(_Count.forearms, sets);
+  }
+
+  /// What the whole day adds up to.
+  void _countDay(_Day day) {
+    for (final name in day.names) {
       most(_Count.daysOfOneExercise,
           names.update(name, (n) => n + 1, ifAbsent: () => 1));
     }
@@ -686,15 +728,18 @@ class _Counter {
     most(_Count.weekdays, weekdays.length);
     most(_Count.weekends, weekends.length);
     most(_Count.seasons, seasons.length);
-    most(_Count.exercisesInDay, dayNames.length);
-    most(_Count.setsInDay, daySets);
+    most(_Count.exercisesInDay, day.names.length);
+    most(_Count.setsInDay, day.sets);
     most(_Count.regionsInWeek, weekRegions.length);
-    if (hadCardio) add(_Count.cardioDays);
-    dayCardio.forEach(add);
-    weekCardio.addAll(dayCardio.where((c) =>
+    if (day.hadCardio) add(_Count.cardioDays);
+    day.cardio.forEach(add);
+    weekCardio.addAll(day.cardio.where((c) =>
         c == _Count.runDays || c == _Count.bikeDays || c == _Count.swimDays));
     most(_Count.triathlon, weekCardio.length);
+  }
 
+  /// Push, pull and leg days.
+  void _countTypes(List<Exercise> done) {
     for (final type in workoutTypes(done)) {
       final (push, pull, legs) = switch (type) {
         WorkoutType.push => (true, false, false),
@@ -712,10 +757,12 @@ class _Counter {
       }
     }
     most(_Count.pushPullLegs, weekTypes.length);
+  }
 
-    // ---- Records. The first time an exercise is done isn't one. ----
+  /// The first time an exercise is done isn't a record.
+  void _countRecords(_Day day) {
     var records = 0;
-    for (final MapEntry(:key, value: best) in dayBests.entries) {
+    for (final MapEntry(:key, value: best) in day.bests.entries) {
       final climb = climbs[key];
       if (climb == null) {
         climbs[key] = _Climb(best);
@@ -724,7 +771,7 @@ class _Counter {
       if (!isHeavier(best, climb.best)) continue;
       records++;
       climb.best = best;
-      final month = day.year * 12 + day.month;
+      final month = day.date.year * 12 + day.date.month;
       if (month != climb.month) {
         climb.months = month == climb.month + 1 ? climb.months + 1 : 1;
         climb.month = month;
@@ -738,7 +785,9 @@ class _Counter {
     }
     add(_Count.records, records);
     most(_Count.recordsInDay, records);
+  }
 
+  void _countBigThree() {
     final three = [
       for (final lift in const [_Count.bench, _Count.squat, _Count.deadlift])
         totals[lift.index],
