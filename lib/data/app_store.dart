@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../legal/legal_text.dart';
 import '../models/history.dart' as history;
+import '../models/home_layout.dart';
 import '../models/routine.dart';
 import '../models/shared_workout.dart' show fingerprint;
 import 'set_drafts.dart';
@@ -62,6 +63,9 @@ class AppStore extends ChangeNotifier {
 
   /// Workouts to do each week (changed on the Settings page).
   int weeklyGoal = 3;
+
+  /// Where the sections of Home are.
+  HomeLayout homeLayout = HomeLayout.standard;
 
   /// Seconds of rest after which the timer says to go again, or null for never.
   int? restGoal;
@@ -123,6 +127,7 @@ class AppStore extends ChangeNotifier {
     timer.stop();
     waterGoal = 8;
     weeklyGoal = 3;
+    homeLayout = HomeLayout.standard;
     restGoal = null;
     bodyWeight = null;
     hiddenExercises.clear();
@@ -145,6 +150,7 @@ class AppStore extends ChangeNotifier {
       bodyWeight = (data?['bodyWeight'] as num?)?.toDouble();
       restGoal = (data?['restGoal'] as num?)?.toInt();
       weeklyGoal = ((data?['weeklyGoal'] as num?)?.toInt() ?? 3).clamp(1, 7);
+      homeLayout = HomeLayout.fromMap(data);
 
       hiddenExercises
         ..clear()
@@ -340,6 +346,7 @@ class AppStore extends ChangeNotifier {
       },
       'restGoalSeconds': restGoal,
       'weeklyGoal': weeklyGoal,
+      ...homeLayout.toMap(),
       'agreedToTermsVersion': _consentVersion,
       'hiddenExercises': hiddenExercises.toList(),
       'exerciseEdits': exerciseEdits,
@@ -529,6 +536,12 @@ class AppStore extends ChangeNotifier {
     weeklyGoal = workouts;
     notifyListeners();
     _userDoc?.set({'weeklyGoal': workouts}, SetOptions(merge: true));
+  }
+
+  void setHomeLayout(HomeLayout layout) {
+    homeLayout = layout;
+    notifyListeners();
+    _userDoc?.set(layout.toMap(), SetOptions(merge: true));
   }
 
   void setRestGoal(int? seconds) {

@@ -5,10 +5,12 @@ import '../data/app_store.dart';
 import '../data/friends_store.dart';
 import '../models/duel.dart';
 import '../models/fun_fact.dart';
+import '../models/home_layout.dart';
 import '../models/streak.dart';
 import '../models/suggestion.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/arrange_home.dart';
 import '../widgets/badges_panel.dart';
 import '../widgets/body_map.dart';
 import '../widgets/goal_wheel.dart';
@@ -37,6 +39,8 @@ class StatsPage extends StatefulWidget {
       this.name,
       this.scroll,
       this.covered,
+      required this.arranger,
+      this.onOpenMenu,
       this.onOpenWorkout,
       this.onOpenChallenges,
       this.onOpenSettings});
@@ -48,17 +52,53 @@ class StatsPage extends StatefulWidget {
   /// Whether to show the loading screen on top, although Home is there.
   final ValueListenable<bool>? covered;
 
+  final HomeArranger arranger;
+  final VoidCallback? onOpenMenu;
+
   /// Opens today's workout.
   final VoidCallback? onOpenWorkout;
   final VoidCallback? onOpenChallenges;
   final VoidCallback? onOpenSettings;
 
   @override
-  State<StatsPage> createState() => _StatsPageState();
+  State<StatsPage> createState() => StatsPageState();
 }
 
-class _StatsPageState extends State<StatsPage> {
+class StatsPageState extends State<StatsPage> {
   static final _uncovered = ValueNotifier(false);
+  static const _gap = 14.0;
+
+  HomeArranger get _arranger => widget.arranger;
+
+  /// Shows a section that isn't on Home.
+  void openSection(HomeSection section) {
+    // There is nothing to see before the first challenge.
+    if (section == HomeSection.challenges &&
+        FriendsStore.instance.duels.isEmpty) {
+      return widget.onOpenChallenges?.call();
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(
+          maxWidth: 640, maxHeight: MediaQuery.heightOf(context) * 0.88),
+      builder: (_) => ListenableBuilder(
+        listenable:
+            Listenable.merge([AppStore.instance, FriendsStore.instance]),
+        builder: (_, _) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+          child: _section(section),
+        ),
+      ),
+    );
+  }
+
+  /// Closes the sheet of a section first, if it is open.
+  VoidCallback _leave(VoidCallback? open) => () {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        open?.call();
+      };
 
   String get _greeting {
     final hour = DateTime.now().hour;
@@ -78,19 +118,26 @@ class _StatsPageState extends State<StatsPage> {
     final store = AppStore.instance;
 
     return Scaffold(
-      appBar: PageAppBar(_greeting, actions: [
-        IconButton(
-          icon: const Icon(Icons.settings_outlined),
-          tooltip: 'Settings',
-          onPressed: widget.onOpenSettings,
-        ),
-      ]),
+      appBar: _bar(),
       // Rebuilds whenever a store calls notifyListeners().
       body: LiveBuilder(
         listenable: store,
         builder: (context) => Stack(
           children: [
-            if (store.loaded) _panels(store),
+            if (store.loaded) _panels(store.homeLayout),
+            ListenableBuilder(
+              key: const ValueKey('arrange'),
+              listenable: _arranger,
+              builder: (context, _) => PopScope(
+                canPop: !_arranger.isOpen,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop) _arranger.close();
+                },
+                child: _arranger.isOpen && store.loaded
+                    ? Positioned.fill(child: ArrangeHome(_arranger))
+                    : const SizedBox(),
+              ),
+            ),
             ValueListenableBuilder(
               key: const ValueKey('loading'),
               valueListenable: widget.covered ?? _uncovered,
@@ -105,55 +152,143 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _panels(AppStore store) {
-    final today = DateTime.now();
-    const gap = SizedBox(height: 14);
-    return PageBody(
-      child: ListView(
-        controller: widget.scroll,
-        // Everything stays ready. Making the panels again whenever they
-        // come into view would interrupt the scrolling.
-        scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          _hero(store, today),
-          gap,
-          // On its own, so that news from friends doesn't draw everything
-          // again.
-          LiveBuilder(
-            listenable: FriendsStore.instance,
-            builder: (context) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final duel in FriendsStore.instance.duels) ...[
-                  _challenge(duel, today),
-                  gap,
-                ],
+  PreferredSizeWidget _bar() => PreferredSize(
+        preferredSize: const PageAppBar('').preferredSize,
+        child: ListenableBuilder(
+          listenable: _arranger,
+          builder: (context, _) {
+            final arranging = _arranger.isOpen;
+            return PageAppBar(
+              arranging ? 'Arrange Home' : _greeting,
+              leading: DragTarget<HomeSection>(
+                onMove: (_) => _arranger.dragToMenu(),
+                onLeave: (_) => _arranger.leaveMenu(),
+                builder: (context, over, _) => Center(
+                  child: IconButton(
+                    icon: const Icon(Icons.menu),
+                    tooltip: 'Menu',
+                    style: _arranger.dragged == null
+                        ? null
+                        : IconButton.styleFrom(
+                            backgroundColor:
+                                over.isEmpty ? const Color(0xFF17405A) : kBlue,
+                            foregroundColor:
+                                over.isEmpty ? Colors.white : Colors.black,
+                          ),
+                    onPressed: () {
+                      _arranger.close();
+                      widget.onOpenMenu?.call();
+                    },
+                  ),
+                ),
+              ),
+              actions: [
+                if (arranging)
+                  FilledButton(
+                      onPressed: _arranger.close, child: const Text('Done'))
+                else
+                  IconButton(
+                    icon: const Icon(Icons.settings_outlined),
+                    tooltip: 'Settings',
+                    onPressed: widget.onOpenSettings,
+                  ),
               ],
-            ),
-          ),
-          _goal(store, today),
-          gap,
-          _week(store, today),
-          gap,
+            );
+          },
+        ),
+      );
+
+  Widget _panels(HomeLayout layout) {
+    final rows = <Widget>[];
+    final sections = layout.home;
+    for (var i = 0; i < sections.length; i++) {
+      final section = sections[i];
+      final next = i + 1 < sections.length ? sections[i + 1] : null;
+      final key = ValueKey(section);
+      if (section == HomeSection.challenges) {
+        // On its own, so that news from friends doesn't draw everything again.
+        rows.add(LiveBuilder(
+          key: key,
+          listenable: FriendsStore.instance,
+          builder: (context) => FriendsStore.instance.duels.isEmpty
+              ? const SizedBox()
+              : _spaced(_draggable(section)),
+        ));
+      } else if (section.half && (next?.half ?? false)) {
+        i++;
+        rows.add(_spaced(
+          key: key,
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: _gap,
               children: [
-                Expanded(child: _allTime(store)),
-                const SizedBox(width: 14),
-                Expanded(child: _water(store, today)),
+                Expanded(child: _draggable(section)),
+                Expanded(child: _draggable(next!)),
               ],
             ),
           ),
-          gap,
-          BadgesPanel(
-              workouts: store.workouts, bodyWeights: store.weightLog),
-          gap,
-          MusclePanel(workouts: store.workouts, today: today),
-        ],
+        ));
+      } else {
+        rows.add(_spaced(key: key, _draggable(section)));
+      }
+    }
+    return PageBody(
+      child: ListView(
+        controller: widget.scroll,
+        // Everything stays ready. Making the panels again whenever they come
+        // into view would interrupt the scrolling.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24 - _gap),
+        children: rows.isEmpty ? [_nothingHere()] : rows,
       ),
     );
+  }
+
+  Widget _spaced(Widget child, {Key? key}) => Padding(
+        key: key,
+        padding: const EdgeInsets.only(bottom: _gap),
+        child: child,
+      );
+
+  Widget _draggable(HomeSection section) => SectionDrag(section,
+      arranger: _arranger, child: _section(section));
+
+  Widget _nothingHere() => Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Everything is in the menu at the top left.',
+                textAlign: TextAlign.center, style: TextStyle(color: kMuted)),
+            const SizedBox(height: 14),
+            FilledButton(
+                onPressed: _arranger.open, child: const Text('Arrange Home')),
+          ],
+        ),
+      );
+
+  Widget _section(HomeSection section) {
+    final store = AppStore.instance;
+    final today = DateTime.now();
+    return switch (section) {
+      HomeSection.workout => _hero(store, today),
+      HomeSection.challenges => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: _gap,
+          children: [
+            for (final duel in FriendsStore.instance.duels)
+              _challenge(duel, today),
+          ],
+        ),
+      HomeSection.goal => _goal(store, today),
+      HomeSection.week => _week(store, today),
+      HomeSection.lifted => _allTime(store),
+      HomeSection.water => _water(store, today),
+      HomeSection.trophies =>
+        BadgesPanel(workouts: store.workouts, bodyWeights: store.weightLog),
+      HomeSection.muscles =>
+        MusclePanel(workouts: store.workouts, today: today),
+    };
   }
 
   /// Today's workout, with the main button of the app.
@@ -229,7 +364,7 @@ class _StatsPageState extends State<StatsPage> {
               foregroundColor: Colors.black,
               minimumSize: const Size.fromHeight(52),
             ),
-            onPressed: widget.onOpenWorkout,
+            onPressed: _leave(widget.onOpenWorkout),
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text(started ? 'Continue workout' : "Start today's workout"),
           ),
@@ -247,7 +382,7 @@ class _StatsPageState extends State<StatsPage> {
     return Panel(
       outline: myTurn ? kBlue : null,
       padding: const EdgeInsets.all(14),
-      onTap: widget.onOpenChallenges,
+      onTap: _leave(widget.onOpenChallenges),
       child: Row(
         children: [
           IconBadge(
@@ -285,7 +420,7 @@ class _StatsPageState extends State<StatsPage> {
     final streak = WeekStreak(store.workoutDays(), today, store.weeklyGoal);
     final left = streak.goal - streak.done;
     return Panel(
-      onTap: widget.onOpenSettings,
+      onTap: _leave(widget.onOpenSettings),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

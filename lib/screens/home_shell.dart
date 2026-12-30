@@ -7,8 +7,10 @@ import '../data/app_store.dart';
 import '../data/friends_store.dart';
 import '../models/workout.dart';
 import '../theme.dart';
+import '../widgets/arrange_home.dart';
 import '../widgets/live_builder.dart';
 import '../widgets/loading_view.dart';
+import '../widgets/trophy.dart';
 import '../widgets/ui.dart';
 import 'calendar_page.dart';
 import 'challenges_page.dart';
@@ -60,6 +62,9 @@ class _HomeShellState extends State<HomeShell> {
   late final AppLifecycleListener _lifecycle;
 
   final _homeScroll = ScrollController();
+  final _home = GlobalKey<StatsPageState>();
+  final _scaffold = GlobalKey<ScaffoldState>();
+  final _arranger = HomeArranger();
 
   /// How many tabs next to the open one are made. They stay after that.
   int _ahead = 0;
@@ -83,6 +88,10 @@ class _HomeShellState extends State<HomeShell> {
         if (_homeScroll.hasClients) _homeScroll.jumpTo(0);
         _covered.value = false;
         setState(() => _ahead = 0);
+        // Not worth waiting for: the trophies open without them too.
+        for (final picture in const [kLargeCups, kMedals]) {
+          precacheImage(AssetImage(picture), context, onError: (_, _) {});
+        }
       }
     }
   }
@@ -123,6 +132,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     AppStore.instance.removeListener(_getReady);
     _homeScroll.dispose();
+    _arranger.dispose();
     _covered.dispose();
     _lifecycle.dispose();
     _pages.dispose();
@@ -212,6 +222,9 @@ class _HomeShellState extends State<HomeShell> {
   List<Widget> _makeTabs() => [
         for (final (i, page) in [
           StatsPage(
+            key: _home,
+            arranger: _arranger,
+            onOpenMenu: () => _scaffold.currentState!.openDrawer(),
             name: widget.name,
             scroll: _homeScroll,
             covered: _covered,
@@ -239,6 +252,13 @@ class _HomeShellState extends State<HomeShell> {
           if (!didPop) _open(0);
         },
         child: Scaffold(
+          key: _scaffold,
+          drawer: HomeMenu(
+            arranger: _arranger,
+            onOpen: (section) => _home.currentState!.openSection(section),
+          ),
+          // Swiping changes tabs.
+          drawerEnableOpenDragGesture: false,
           body: IndexedStack(
             index: _tab == _settings ? 1 : 0,
             children: [

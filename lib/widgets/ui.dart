@@ -38,8 +38,10 @@ class PageAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => AppBar(
-        title: Text(title),
+        // Smaller rather than cut off, for a long name in the greeting.
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
         leading: leading,
+        titleSpacing: leading == null ? null : 4,
         actions: actions,
         actionsPadding: const EdgeInsets.only(right: 8),
         centerTitle: MediaQuery.widthOf(context) > 700,
