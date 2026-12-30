@@ -25,6 +25,7 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - run: flutter pub get
+      - run: flutter analyze
       - run: flutter test
       # Pages serves the app from a folder with the name of the repository.
       - run: flutter build web --base-href "/${{ github.event.repository.name }}/"

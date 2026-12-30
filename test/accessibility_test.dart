@@ -47,6 +47,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: buildAppTheme(), home: page));
     await tester.pumpAndSettle();
     for (final finder in taps) {
+      if (finder.hitTestable().evaluate().isEmpty) {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
