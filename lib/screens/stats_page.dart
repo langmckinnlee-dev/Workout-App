@@ -481,7 +481,7 @@ class StatsPageState extends State<StatsPage> {
         children: [
           Text('Last 7 days', style: Theme.of(context).textTheme.titleLarge),
           Text(
-            '${_count(store.workoutsThisWeek, 'workout')} · '
+            '${_count(days.where(store.hasWorkout).length, 'workout')} · '
             '${formatNumber(total)} lb',
             style: const TextStyle(color: kMuted),
           ),

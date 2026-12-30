@@ -4,19 +4,18 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_application_1/models/cardio_effort.dart';
-import 'package:flutter_application_1/models/workout.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../legal/legal_text.dart';
+import '../models/cardio_effort.dart';
 import '../models/history.dart' as history;
 import '../models/home_layout.dart';
 import '../models/routine.dart';
 import '../models/shared_workout.dart' show fingerprint;
+import '../models/workout.dart';
+import 'report.dart';
 import 'set_drafts.dart';
 import 'workout_timer.dart';
-
-
 
 /// Holds the signed-in user's data and keeps it in sync with Firestore.
 ///
@@ -27,11 +26,13 @@ import 'workout_timer.dart';
 /// When the signed-in user changes (log in, log off, switch account) the old
 /// data is cleared and the new user's data is loaded automatically.
 class AppStore extends ChangeNotifier {
-  AppStore._();
+  @visibleForTesting
+  AppStore({this._testDb});
 
-  static final AppStore instance = AppStore._();
+  static final AppStore instance = AppStore();
 
-  late final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseFirestore? _testDb;
+  late final FirebaseFirestore _db = _testDb ?? FirebaseFirestore.instance;
 
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _profileSub;
@@ -58,6 +59,13 @@ class AppStore extends ChangeNotifier {
   /// True while the data can't be reached. It goes on trying.
   bool loadProblem = false;
 
+  /// True if the data arrived, but some of it can't be read. Nothing is shown
+  /// then, because the missing part could be saved over.
+  bool unreadable = false;
+
+  /// Called when the server refuses a change. main.dart tells the user.
+  VoidCallback? onSaveFailed;
+
   /// Daily water goal in glasses (changed on the Settings page).
   int waterGoal = 8;
 
@@ -73,7 +81,7 @@ class AppStore extends ChangeNotifier {
   /// The user's body weight in lb (Settings page), or null if not set.
   double? bodyWeight;
 
-    /// Lowercased names of "Your exercises" the user removed from the picker.
+  /// Lowercased names of "Your exercises" the user removed from the picker.
   final Set<String> hiddenExercises = {};
 
   /// What the user weighed on each day they entered it, in lb.
@@ -101,24 +109,25 @@ class AppStore extends ChangeNotifier {
   bool get needsConsent => (_consentVersion ?? kLegalVersion) < kLegalVersion;
 
   /// Remembers that the user agreed to the current terms, and when.
-  Future<void> saveConsent() async {
+  void saveConsent() {
     agreedAtSignIn = false;
     _consentVersion = kLegalVersion;
     notifyListeners();
-    await _userDoc?.set({
+    _saveProfile({
       'consent': {
         'version': kLegalVersion,
         'at': FieldValue.serverTimestamp(),
       },
-    }, SetOptions(merge: true));
+    });
   }
 
-  void _onUserChanged(User? user) => _load(user?.uid);
+  void _onUserChanged(User? user) => load(user?.uid);
 
   /// Loads the signed-in user's data again.
-  void reload() => _load(FirebaseAuth.instance.currentUser?.uid);
+  void reload() => load(FirebaseAuth.instance.currentUser?.uid);
 
-  void _load(String? uid) {
+  /// Loads a user's data, or clears it for null.
+  void load(String? uid) {
     _profileSub?.cancel();
     _stopDays();
     _workouts.clear();
@@ -135,7 +144,7 @@ class AppStore extends ChangeNotifier {
     routines = const [];
     weightLog.clear();
     loaded = false;
-    loadProblem = false;
+    loadProblem = unreadable = false;
     _consentVersion = null;
     _uid = uid;
     notifyListeners();
@@ -145,43 +154,49 @@ class AppStore extends ChangeNotifier {
     final userDoc = _db.collection('users').doc(uid);
 
     _profileSub = userDoc.snapshots().listen((snap) {
-      final data = snap.data();
-      waterGoal = (data?['waterGoal'] as num?)?.toInt() ?? 8;
-      bodyWeight = (data?['bodyWeight'] as num?)?.toDouble();
-      restGoal = (data?['restGoal'] as num?)?.toInt();
-      weeklyGoal = ((data?['weeklyGoal'] as num?)?.toInt() ?? 3).clamp(1, 7);
-      homeLayout = HomeLayout.fromMap(data);
-
-      hiddenExercises
-        ..clear()
-        ..addAll((data?['hiddenExercises'] as List? ?? const []).cast<String>());
-
-      exerciseEdits.clear();
-      final edits = data?['exerciseEdits'] as Map? ?? const {};
-      edits.forEach((k, v) =>
-          exerciseEdits[k as String] = Map<String, dynamic>.from(v as Map));
-
-      weightLog.clear();
-      for (final MapEntry(:key, :value)
-          in ((data?['bodyWeights'] as Map?) ?? const {}).entries) {
-        final day = DateTime.tryParse(key as String);
-        if (day != null) weightLog[day] = (value as num).toDouble();
+      try {
+        _readProfile(snap.data());
+      } catch (error, stack) {
+        reportProblem('reading the settings', error, stack);
       }
-
-      _setRoutines([
-        for (final r in (data?['routines'] as List?) ?? const [])
-          ?Routine.fromMap(r),
-      ]);
-
-      final consent = data?['consent'] as Map?;
-      _consentVersion = (consent?['version'] as num?)?.toInt() ?? 0;
-      if (needsConsent && agreedAtSignIn) saveConsent();
-      agreedAtSignIn = false;
-
       notifyListeners();
     }, onError: _loadFailed);
 
     _listenToDays(userDoc.collection('days'));
+  }
+
+  void _readProfile(Map<String, dynamic>? data) {
+    waterGoal = (data?['waterGoal'] as num?)?.toInt() ?? 8;
+    bodyWeight = (data?['bodyWeight'] as num?)?.toDouble();
+    restGoal = (data?['restGoal'] as num?)?.toInt();
+    weeklyGoal = ((data?['weeklyGoal'] as num?)?.toInt() ?? 3).clamp(1, 7);
+    homeLayout = HomeLayout.fromMap(data);
+
+    hiddenExercises
+      ..clear()
+      ..addAll((data?['hiddenExercises'] as List? ?? const []).cast<String>());
+
+    exerciseEdits.clear();
+    final edits = data?['exerciseEdits'] as Map? ?? const {};
+    edits.forEach((k, v) =>
+        exerciseEdits[k as String] = Map<String, dynamic>.from(v as Map));
+
+    weightLog.clear();
+    for (final MapEntry(:key, :value)
+        in ((data?['bodyWeights'] as Map?) ?? const {}).entries) {
+      final day = DateTime.tryParse(key as String);
+      if (day != null) weightLog[day] = (value as num).toDouble();
+    }
+
+    _setRoutines([
+      for (final r in (data?['routines'] as List?) ?? const [])
+        ?Routine.fromMap(r),
+    ]);
+
+    final consent = data?['consent'] as Map?;
+    _consentVersion = (consent?['version'] as num?)?.toInt() ?? 0;
+    if (needsConsent && agreedAtSignIn) saveConsent();
+    agreedAtSignIn = false;
   }
 
   void _loadFailed(Object _) {
@@ -221,14 +236,18 @@ class AppStore extends ChangeNotifier {
           .snapshots(includeMetadataChanges: untilServer)
           .listen((snap) {
         if (loaded) {
-          applyDays({
-            for (final change in snap.docChanges)
-              // What this app is still saving is on the screen already.
-              if (!change.doc.metadata.hasPendingWrites)
-                change.doc.id: change.type == DocumentChangeType.removed
-                    ? null
-                    : change.doc.data(),
-          });
+          try {
+            applyDays({
+              for (final change in snap.docChanges)
+                // What this app is still saving is on the screen already.
+                if (!change.doc.metadata.hasPendingWrites)
+                  change.doc.id: change.type == DocumentChangeType.removed
+                      ? null
+                      : change.doc.data(),
+            });
+          } catch (error, stack) {
+            reportProblem('reading changed days', error, stack);
+          }
           return;
         }
         first[i] = snap;
@@ -241,10 +260,16 @@ class AppStore extends ChangeNotifier {
           if (!untilServer) _listenToDays(days, untilServer: true);
           return;
         }
-        loadDays({
-          for (final s in all)
-            for (final d in s.docs) d.id: d.data(),
-        });
+        try {
+          loadDays({
+            for (final s in all)
+              for (final d in s.docs) d.id: d.data(),
+          });
+        } catch (error, stack) {
+          reportProblem('reading the log', error, stack);
+          unreadable = true;
+          notifyListeners();
+        }
       }, onError: _loadFailed));
     }
   }
@@ -308,7 +333,7 @@ class AppStore extends ChangeNotifier {
       ..clear()
       ..addAll(waters);
     loaded = true;
-    loadProblem = false;
+    loadProblem = unreadable = false;
     notifyListeners();
   }
 
@@ -316,7 +341,7 @@ class AppStore extends ChangeNotifier {
   Future<void> deleteEverything() async {
     final uid = _uid;
     if (uid == null) return;
-    _load(null); // stop listening, and stop anything else from being saved
+    load(null); // stop listening, and stop anything else from being saved
 
     final userDoc = _db.collection('users').doc(uid);
     final days = await userDoc
@@ -378,7 +403,7 @@ class AppStore extends ChangeNotifier {
       (_workouts[dayKey(day)] ?? const []).isNotEmpty;
 
   double volumeFor(DateTime day) => (_workouts[dayKey(day)] ?? const [])
-      .fold<double>(0, (sum, e) => sum + e.volume);
+      .fold<double>(0, (total, e) => total + e.volume);
 
   /// Days with a workout, newest first. Pass [month] for just that month.
   List<DateTime> workoutDays({DateTime? month}) => [
@@ -390,7 +415,7 @@ class AppStore extends ChangeNotifier {
       ]..sort((a, b) => b.compareTo(a));
 
   double get allTimeVolume =>
-      _workouts.keys.fold<double>(0, (sum, d) => sum + volumeFor(d));
+      _workouts.keys.fold<double>(0, (total, d) => total + volumeFor(d));
 
   /// Your heaviest set of [exercise] with the same equipment.
   ({double weight, int reps})? personalBest(Exercise exercise) =>
@@ -411,32 +436,38 @@ class AppStore extends ChangeNotifier {
   /// The most recent exercise with this name.
   Exercise? lastLogged(String name) => history.lastLogged(_workouts, name);
 
-  /// Days with at least one exercise in the last 7 days (including today).
-  int get workoutsThisWeek {
-    final today = dayKey(DateTime.now());
-    var count = 0;
-    for (var i = 0; i < 7; i++) {
-      if (hasWorkout(today.subtract(Duration(days: i)))) count++;
-    }
-    return count;
+  // ---- saving --------------------------------------------------------------
+
+  DocumentReference<Map<String, dynamic>>? get _userDoc =>
+      _uid == null ? null : _db.collection('users').doc(_uid);
+
+  /// Looks after something that is being saved, without anyone waiting for it.
+  /// The screens show it already, and without internet Firestore is only done
+  /// once there is a connection again.
+  void _watch(Future<void> saving) {
+    final user = _uid;
+    saving.catchError((Object error, StackTrace stack) {
+      reportProblem('saving', error, stack);
+      if (_uid == user) onSaveFailed?.call();
+    });
+  }
+
+  /// Saves [changes] to the user's settings. The others stay as they are.
+  void _saveProfile(Map<String, dynamic> changes) {
+    final doc = _userDoc;
+    if (doc != null) _watch(doc.set(changes, SetOptions(merge: true)));
   }
 
   /// Call this after you change exercises or sets for [day]. Updates the
   /// screens right away, then saves that day to the user's Firestore data.
-  Future<void> saveDay(DateTime day) async {
+  void saveDay(DateTime day) {
     notifyListeners();
-    final uid = _uid;
-    if (uid == null) return;
-
     final key = dayKey(day);
-    final ref =
-        _db.collection('users').doc(uid).collection('days').doc(dayId(key));
-
-    if (!hasWorkout(key) && waterFor(key) == 0) {
-      await ref.delete(); // don't keep empty days around
-    } else {
-      await ref.set(_dayMap(key));
-    }
+    final doc = _userDoc?.collection('days').doc(dayId(key));
+    if (doc == null) return;
+    _watch(!hasWorkout(key) && waterFor(key) == 0
+        ? doc.delete() // don't keep empty days around
+        : doc.set(_dayMap(key)));
   }
 
   /// Adds [exercises] to [day] without their sets, except any it already has.
@@ -472,9 +503,9 @@ class AppStore extends ChangeNotifier {
       ?routine,
     ]);
     notifyListeners();
-    _userDoc?.set({
+    _saveProfile({
       'routines': [for (final r in routines) r.toMap()],
-    }, SetOptions(merge: true));
+    });
   }
 
   /// Saves a stretch of cardio, timed or typed in. Looks the exercise up by id,
@@ -524,33 +555,25 @@ class AppStore extends ChangeNotifier {
   void setWaterGoal(int goal) {
     waterGoal = goal;
     notifyListeners();
-    final uid = _uid;
-    if (uid == null) return;
-    _db
-        .collection('users')
-        .doc(uid)
-        .set({'waterGoal': goal}, SetOptions(merge: true));
+    _saveProfile({'waterGoal': goal});
   }
 
   void setWeeklyGoal(int workouts) {
     weeklyGoal = workouts;
     notifyListeners();
-    _userDoc?.set({'weeklyGoal': workouts}, SetOptions(merge: true));
+    _saveProfile({'weeklyGoal': workouts});
   }
 
   void setHomeLayout(HomeLayout layout) {
     homeLayout = layout;
     notifyListeners();
-    _userDoc?.set(layout.toMap(), SetOptions(merge: true));
+    _saveProfile(layout.toMap());
   }
 
   void setRestGoal(int? seconds) {
     restGoal = seconds;
     notifyListeners();
-    _userDoc?.set(
-      {'restGoal': seconds ?? FieldValue.delete()},
-      SetOptions(merge: true),
-    );
+    _saveProfile({'restGoal': seconds ?? FieldValue.delete()});
   }
 
   /// Used for bodyweight sets saved from now on, and kept as today's weight.
@@ -560,54 +583,51 @@ class AppStore extends ChangeNotifier {
     bodyWeight = weight;
     if (weight != null) weightLog[today] = weight;
     notifyListeners();
-    _userDoc?.set({
+    _saveProfile({
       'bodyWeight': weight ?? FieldValue.delete(),
       if (weight != null) 'bodyWeights': {dayId(today): weight},
-    }, SetOptions(merge: true));
+    });
   }
 
   void deleteWeight(DateTime day) {
     weightLog.remove(day);
     notifyListeners();
-    _userDoc?.set({
+    _saveProfile({
       'bodyWeights': {dayId(day): FieldValue.delete()},
-    }, SetOptions(merge: true));
+    });
   }
 
-    // ---- your custom exercises (picker only; past workouts are untouched) ----
-
-  DocumentReference<Map<String, dynamic>>? get _userDoc =>
-      _uid == null ? null : _db.collection('users').doc(_uid);
+  // ---- your custom exercises (picker only; past workouts are untouched) ----
 
   /// Remove an exercise from "Your exercises".
-  Future<void> hideExercise(String key) async {
+  void hideExercise(String key) {
     hiddenExercises.add(key);
     exerciseEdits.remove(key);
     notifyListeners();
-    await _userDoc?.set({
+    _saveProfile({
       'hiddenExercises': FieldValue.arrayUnion([key]),
       'exerciseEdits': {key: FieldValue.delete()},
-    }, SetOptions(merge: true));
+    });
   }
 
   /// Bring a removed exercise back (used when the user re-adds it by name).
-  Future<void> unhideExercise(String name) async {
+  void unhideExercise(String name) {
     final key = name.trim().toLowerCase();
     if (!hiddenExercises.remove(key)) return;
     notifyListeners();
-    await _userDoc?.set({
+    _saveProfile({
       'hiddenExercises': FieldValue.arrayRemove([key]),
-    }, SetOptions(merge: true));
+    });
   }
 
   /// Save a new name / muscles for an exercise in the picker.
-  Future<void> editExercise(
+  void editExercise(
     String key,
     String name,
     List<String> primary,
     List<String> secondary, {
     bool cardio = false,
-  }) async {
+  }) {
     final edit = {
       'name': name,
       'primary': primary,
@@ -616,13 +636,12 @@ class AppStore extends ChangeNotifier {
     };
     exerciseEdits[key] = edit;
     notifyListeners();
-    await _userDoc?.set({
+    _saveProfile({
       'exerciseEdits': {key: edit},
-    }, SetOptions(merge: true));
+    });
   }
-  /// How many different days have at least one exercise logged.
-  int get daysLogged => _workouts.values.where((l) => l.isNotEmpty).length;
-    /// Every exercise logged on days between [from] and [to] (inclusive).
+
+  /// Every exercise logged on days between [from] and [to] (inclusive).
   Iterable<Exercise> exercisesBetween(DateTime from, DateTime to) sync* {
     final start = dayKey(from);
     final end = dayKey(to);
@@ -633,5 +652,3 @@ class AppStore extends ChangeNotifier {
     }
   }
 }
-
-

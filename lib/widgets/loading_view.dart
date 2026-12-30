@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../legal/legal_text.dart' show kContactEmail;
 import '../theme.dart';
 
 /// Shown while the workouts are on their way. It looks like the page in
@@ -12,7 +13,22 @@ class LoadingView extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: AppStore.instance,
         builder: (context, _) {
-          final problem = AppStore.instance.loadProblem;
+          final store = AppStore.instance;
+          final (icon, problem) = store.unreadable
+              ? (
+                  Icons.error_outline,
+                  "Some of your workouts couldn't be read, so nothing is shown "
+                      'to keep them safe. Close the app and open it again. If '
+                      'that doesn\'t help, email $kContactEmail.',
+                )
+              : store.loadProblem
+                  ? (
+                      Icons.cloud_off,
+                      "Your workouts can't be reached right now. Check your "
+                          "internet connection. They'll show up here by "
+                          'themselves.',
+                    )
+                  : (Icons.fitness_center, null);
           return Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(32),
@@ -25,29 +41,26 @@ class LoadingView extends StatelessWidget {
                       borderRadius: BorderRadius.circular(24),
                       gradient: const LinearGradient(colors: [kBlue, kGreen]),
                     ),
-                    child: Icon(
-                        problem ? Icons.cloud_off : Icons.fitness_center,
-                        size: 42,
-                        color: Colors.black),
+                    child: Icon(icon, size: 42, color: Colors.black),
                   ),
-                  const SizedBox(height: 24),
-                  const SizedBox(
-                    width: 120,
-                    child: LinearProgressIndicator(
-                      minHeight: 4,
-                      borderRadius: BorderRadius.all(Radius.circular(2)),
-                      backgroundColor: kSurfaceHigh,
-                      semanticsLabel: 'Loading',
+                  if (!store.unreadable) ...[
+                    const SizedBox(height: 24),
+                    const SizedBox(
+                      width: 120,
+                      child: LinearProgressIndicator(
+                        minHeight: 4,
+                        borderRadius: BorderRadius.all(Radius.circular(2)),
+                        backgroundColor: kSurfaceHigh,
+                        semanticsLabel: 'Loading',
+                      ),
                     ),
-                  ),
-                  if (problem) ...[
+                  ],
+                  if (problem != null) ...[
                     const SizedBox(height: 20),
-                    const Text(
-                      "Your workouts can't be reached right now. Check your "
-                      "internet connection. They'll show up here by "
-                      'themselves.',
+                    Text(
+                      problem,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: kMuted, fontSize: 16),
+                      style: const TextStyle(color: kMuted, fontSize: 16),
                     ),
                   ],
                 ],

@@ -197,17 +197,16 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     });
   }
 
-  Future<void> _saveEdit() async {
+  void _saveEdit() {
     final key = _editingKey;
     if (key == null) return;
-    await _store.editExercise(
+    _store.editExercise(
       key,
       titleCase(_nameController.text.trim()),
       _main.map((m) => m.name).toList(),
       _helping.map((m) => m.name).toList(),
       cardio: _isCardio,
     );
-    if (!mounted) return;
     if (_addAfterEdit) return Navigator.pop(context, _fromForm());
     setState(() {
       _known = _buildKnown();
@@ -238,9 +237,8 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
           'Past workouts that used it are not changed.',
       action: 'Remove',
     );
-    if (!ok) return;
-    await _store.hideExercise(key);
-    if (!mounted) return;
+    if (!ok || !mounted) return;
+    _store.hideExercise(key);
     setState(() => _known = _buildKnown());
   }
 
@@ -579,6 +577,84 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     );
   }
 
+  Widget _suggestionList(List<PresetExercise> suggestions) => Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: kLine),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Text(
+                'Suggestions · tap to autofill',
+                style: TextStyle(color: kMuted, fontSize: 12),
+              ),
+            ),
+            for (final p in suggestions)
+              ListTile(
+                dense: true,
+                leading: Icon(
+                  p.category == _yours
+                      ? Icons.history
+                      : Icons.fitness_center,
+                  size: 18,
+                  color: kMuted,
+                ),
+                title: Text(p.name),
+                subtitle: _muscleSummary(p),
+                onTap: () => _autofill(p),
+              ),
+          ],
+        ),
+      );
+
+  List<Widget> _typePicker() => [
+        Text('Type', style: Theme.of(context).textTheme.titleMedium),
+        const Text(
+          'Choose Cardio to log time and pauses instead of sets.',
+          style: TextStyle(color: kMuted),
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionChip(
+            avatar: Icon(Icons.directions_run,
+                size: 18, color: _isCardio ? Colors.white : asText(kCardioColor)),
+            label: const Text(_cardioTab),
+            backgroundColor: _isCardio ? kCardioColor : null,
+            labelStyle: TextStyle(
+              color: Colors.white,
+              fontWeight: _isCardio ? FontWeight.w600 : null,
+            ),
+            onPressed: () => setState(() => _isCardio = !_isCardio),
+          ),
+        ),
+      ];
+
+  List<Widget> _musclePicker() => [
+        Text(_isCardio ? 'Muscles worked (optional)' : 'Muscles worked',
+            style: Theme.of(context).textTheme.titleMedium),
+        const Text(
+          'Tap a muscle once for primary, twice for secondary.',
+          style: TextStyle(color: kMuted),
+        ),
+        for (final region in BodyRegion.values) ...[
+          const SizedBox(height: 12),
+          Text(region.label,
+              style: TextStyle(
+                  color: asText(regionColor(region)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700)),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [for (final m in region.muscles) _muscleChip(m)],
+          ),
+        ],
+      ];
+
   Widget _buildCustom(BuildContext context) {
     final editing = _editingKey != null;
     // What still has to be filled in, or null if it can be added.
@@ -619,80 +695,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         ),
         if (suggestions.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: kLine),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Text(
-                    'Suggestions · tap to autofill',
-                    style: TextStyle(color: kMuted, fontSize: 12),
-                  ),
-                ),
-                for (final p in suggestions)
-                  ListTile(
-                    dense: true,
-                    leading: Icon(
-                      p.category == _yours
-                          ? Icons.history
-                          : Icons.fitness_center,
-                      size: 18,
-                      color: kMuted,
-                    ),
-                    title: Text(p.name),
-                    subtitle: _muscleSummary(p),
-                    onTap: () => _autofill(p),
-                  ),
-              ],
-            ),
-          ),
+          _suggestionList(suggestions),
         ],
         const SizedBox(height: 16),
-        Text('Type', style: Theme.of(context).textTheme.titleMedium),
-        const Text(
-          'Choose Cardio to log time and pauses instead of sets.',
-          style: TextStyle(color: kMuted),
-        ),
-        const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ActionChip(
-            avatar: Icon(Icons.directions_run,
-                size: 18, color: _isCardio ? Colors.white : asText(kCardioColor)),
-            label: const Text(_cardioTab),
-            backgroundColor: _isCardio ? kCardioColor : null,
-            labelStyle: TextStyle(
-              color: Colors.white,
-              fontWeight: _isCardio ? FontWeight.w600 : null,
-            ),
-            onPressed: () => setState(() => _isCardio = !_isCardio),
-          ),
-        ),
+        ..._typePicker(),
         const SizedBox(height: 16),
-        Text(_isCardio ? 'Muscles worked (optional)' : 'Muscles worked',
-            style: Theme.of(context).textTheme.titleMedium),
-        const Text(
-          'Tap a muscle once for primary, twice for secondary.',
-          style: TextStyle(color: kMuted),
-        ),
-        for (final region in BodyRegion.values) ...[
-          const SizedBox(height: 12),
-          Text(region.label,
-              style: TextStyle(
-                  color: asText(regionColor(region)),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [for (final m in region.muscles) _muscleChip(m)],
-          ),
-        ],
+        ..._musclePicker(),
         const SizedBox(height: 16),
         _muscleKey(),
         const SizedBox(height: 24),
@@ -709,11 +717,10 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           onPressed: missing == null
-              ? () async {
+              ? () {
                   if (editing) return _saveEdit();
                   // Re-adding a removed exercise brings it back to the list.
-                  await _store.unhideExercise(_nameController.text);
-                  if (!mounted) return;
+                  _store.unhideExercise(_nameController.text);
                   Navigator.pop(context, _fromForm());
                 }
               : null,
