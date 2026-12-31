@@ -61,6 +61,7 @@ class _FinishSheet extends StatelessWidget {
     final records = newRecords(before, done);
     final sets = finishedSets(done);
     final cardio = cardioSeconds(done);
+    final held = heldSeconds(done);
     final volume = done.fold<double>(0, (sum, e) => sum + e.volume);
     return ConstrainedBox(
       constraints:
@@ -82,6 +83,8 @@ class _FinishSheet extends StatelessWidget {
                         BigStat('${formatNumber(volume)} lb', 'total volume')),
               if (sets > 0)
                 Expanded(child: BigStat('$sets', sets == 1 ? 'set' : 'sets')),
+              if (held > 0)
+                Expanded(child: BigStat(formatSeconds(held), 'held')),
               if (cardio > 0)
                 Expanded(child: BigStat(formatMinutes(cardio), 'cardio')),
             ],

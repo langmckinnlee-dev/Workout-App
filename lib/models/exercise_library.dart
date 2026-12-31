@@ -11,7 +11,14 @@ class PresetExercise {
     this.primary, [
     this.secondary = const [],
     this.cardio = false,
+    this.hold = false,
   ]);
+
+  /// One where you hold still, logged by how long.
+  const PresetExercise.hold(this.name, this.category, this.primary,
+      [this.secondary = const []])
+      : cardio = false,
+        hold = true;
 
   final String name;
   final String category;
@@ -21,17 +28,27 @@ class PresetExercise {
   /// Logged by time instead of sets.
   final bool cardio;
 
+  /// An isometric hold. Sets have a time instead of reps.
+  final bool hold;
+
   Exercise toExercise() => Exercise(
         name,
         primary: primary,
         secondary: secondary,
-        bodyweight: _bodyweightNames.contains(name),
+        // Most holds are, and it can be turned off.
+        bodyweight: hold || _bodyweightNames.contains(name),
+        unilateral: _oneSideNames.contains(name),
+        hold: hold,
         cardio: cardio,
       );
 }
 
 /// Exercises that lift your whole body, so they start with "Bodyweight" on.
 const _bodyweightNames = {'Push-Up', 'Chest Dip', 'Pull-Up', 'Chin-Up'};
+
+/// Exercises that can only be done one side at a time, so they start with
+/// "Left / right" on.
+const _oneSideNames = {'Side Plank', 'Copenhagen Plank', 'Split Squat Hold'};
 
 /// To add your own preset, copy a line, change the name and muscles.
 /// Keep presets of the same category together (the picker groups by category).
@@ -49,6 +66,7 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('Pec Deck', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest]),
   PresetExercise('Push-Up', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.upperChest, MuscleGroup.frontDelts, MuscleGroup.triceps]),
   PresetExercise('Chest Dip', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.frontDelts, MuscleGroup.triceps]),
+  PresetExercise.hold('Push-Up Hold', 'Chest', [MuscleGroup.lowerChest], [MuscleGroup.frontDelts, MuscleGroup.triceps, MuscleGroup.abs]),
 
   // ---- Back ----
   PresetExercise('Deadlift', 'Back', [MuscleGroup.hamstrings, MuscleGroup.glutes, MuscleGroup.lowerBack], [MuscleGroup.quads, MuscleGroup.traps, MuscleGroup.upperBack, MuscleGroup.forearms]),
@@ -62,6 +80,8 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('T-Bar Row', 'Back', [MuscleGroup.upperBack, MuscleGroup.lats], [MuscleGroup.biceps, MuscleGroup.rearDelts]),
   PresetExercise('Shrug', 'Back', [MuscleGroup.traps], [MuscleGroup.forearms]),
   PresetExercise('Back Extension', 'Back', [MuscleGroup.lowerBack], [MuscleGroup.glutes, MuscleGroup.hamstrings]),
+  PresetExercise.hold('Chin-Up Hold', 'Back', [MuscleGroup.lats, MuscleGroup.biceps], [MuscleGroup.upperBack, MuscleGroup.forearms]),
+  PresetExercise.hold('Superman Hold', 'Back', [MuscleGroup.lowerBack], [MuscleGroup.glutes]),
 
   // ---- Shoulders ----
   PresetExercise('Overhead Press', 'Shoulders', [MuscleGroup.frontDelts], [MuscleGroup.sideDelts, MuscleGroup.triceps]),
@@ -71,6 +91,7 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('Upright Row', 'Shoulders', [MuscleGroup.sideDelts], [MuscleGroup.traps, MuscleGroup.frontDelts]),
   PresetExercise('Rear Delt Fly', 'Shoulders', [MuscleGroup.rearDelts], [MuscleGroup.upperBack]),
   PresetExercise('Face Pull', 'Shoulders', [MuscleGroup.rearDelts], [MuscleGroup.upperBack, MuscleGroup.traps]),
+  PresetExercise.hold('Handstand Hold', 'Shoulders', [MuscleGroup.frontDelts], [MuscleGroup.sideDelts, MuscleGroup.triceps, MuscleGroup.traps]),
 
   // ---- Arms ----
   PresetExercise('Barbell Curl', 'Arms', [MuscleGroup.biceps], [MuscleGroup.forearms]),
@@ -83,6 +104,7 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('Close-Grip Bench Press', 'Arms', [MuscleGroup.triceps], [MuscleGroup.lowerChest, MuscleGroup.frontDelts]),
   PresetExercise('Wrist Curl', 'Arms', [MuscleGroup.forearms]),
   PresetExercise('Reverse Curl', 'Arms', [MuscleGroup.forearms], [MuscleGroup.biceps]),
+  PresetExercise.hold('Dead Hang', 'Arms', [MuscleGroup.forearms], [MuscleGroup.lats]),
 
   // ---- Legs ----
   PresetExercise('Back Squat', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.adductors, MuscleGroup.lowerBack]),
@@ -99,12 +121,19 @@ const List<PresetExercise> kPresetExercises = [
   PresetExercise('Hip Adduction', 'Legs', [MuscleGroup.adductors]),
   PresetExercise('Standing Calf Raise', 'Legs', [MuscleGroup.calves]),
   PresetExercise('Seated Calf Raise', 'Legs', [MuscleGroup.calves]),
+  PresetExercise.hold('Wall Sit', 'Legs', [MuscleGroup.quads], [MuscleGroup.glutes, MuscleGroup.adductors]),
+  PresetExercise.hold('Split Squat Hold', 'Legs', [MuscleGroup.quads, MuscleGroup.glutes], [MuscleGroup.adductors, MuscleGroup.abductors]),
+  PresetExercise.hold('Glute Bridge Hold', 'Legs', [MuscleGroup.glutes], [MuscleGroup.hamstrings]),
+  PresetExercise.hold('Calf Raise Hold', 'Legs', [MuscleGroup.calves]),
+  PresetExercise.hold('Copenhagen Plank', 'Legs', [MuscleGroup.adductors], [MuscleGroup.obliques]),
 
   // ---- Core ----
   PresetExercise('Crunch', 'Core', [MuscleGroup.abs]),
   PresetExercise('Hanging Leg Raise', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
-  PresetExercise('Plank', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
-  PresetExercise('Side Plank', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
+  PresetExercise.hold('Plank', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
+  PresetExercise.hold('Side Plank', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
+  PresetExercise.hold('Hollow Hold', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),
+  PresetExercise.hold('L-Sit', 'Core', [MuscleGroup.abs], [MuscleGroup.quads, MuscleGroup.triceps]),
   PresetExercise('Russian Twist', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
   PresetExercise('Cable Wood Chop', 'Core', [MuscleGroup.obliques], [MuscleGroup.abs]),
   PresetExercise('Ab Wheel Rollout', 'Core', [MuscleGroup.abs], [MuscleGroup.obliques]),

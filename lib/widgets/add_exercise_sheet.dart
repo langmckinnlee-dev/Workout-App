@@ -28,6 +28,7 @@ const _yours = 'Your exercises';
 const _yoursTab = 'Yours';
 const _allTab = 'All';
 const _cardioTab = 'Cardio';
+const _holdTab = 'Isometric';
 
 class _AddExerciseSheet extends StatefulWidget {
   const _AddExerciseSheet();
@@ -42,6 +43,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   final Set<MuscleGroup> _main = {}; // primary muscles for a custom exercise
   final Set<MuscleGroup> _helping = {}; // secondary muscles
   bool _isCardio = false; // logged by time, and muscles are optional
+  bool _isHold = false; // each set has a time instead of reps
 
   /// Maps each "Your exercises" entry to its original (lowercased) name, so
   /// edits and removals are stored against the name used in past workouts.
@@ -99,6 +101,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         target?.secondary ?? const [],
         edit?['cardio'] as bool? ??
             isCardio(edit == null ? e : Exercise(shownName)),
+        edit?['hold'] as bool? ?? e.hold,
       );
       final existing = mine[key];
       // Prefer a copy that has muscles or is cardio.
@@ -116,11 +119,17 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   /// Every exercise needs a main muscle, unless it's cardio.
   static bool _isComplete(PresetExercise p) => p.primary.isNotEmpty || p.cardio;
 
-  /// The groups [p] is listed under. Presets have one. Your own exercises are in
-  /// every area they mainly work.
-  Set<String> _groupsOf(PresetExercise p) => p.category == _yours
-      ? {for (final m in p.primary) m.region.label, if (p.cardio) _cardioTab}
-      : {p.category};
+  /// The groups [p] is listed under. Presets have one, and holds are also with
+  /// the other holds. Your own exercises are in every area they mainly work.
+  Set<String> _groupsOf(PresetExercise p) => {
+        if (p.category != _yours)
+          p.category
+        else ...[
+          for (final m in p.primary) m.region.label,
+          if (p.cardio) _cardioTab,
+        ],
+        if (p.hold) _holdTab,
+      };
 
   /// Exercises whose name matches [query]: names that START with it first, then
   /// names that merely contain it. With [andMuscles], exercises for a matching
@@ -180,6 +189,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         ..clear()
         ..addAll(p.secondary);
       _isCardio = p.cardio;
+      _isHold = p.hold;
     });
   }
 
@@ -191,6 +201,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         _main.clear();
         _helping.clear();
         _isCardio = false;
+        _isHold = false;
       }
       _custom = false;
       _editingKey = null;
@@ -206,6 +217,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       _main.map((m) => m.name).toList(),
       _helping.map((m) => m.name).toList(),
       cardio: _isCardio,
+      hold: _isHold,
     );
     if (_addAfterEdit) return Navigator.pop(context, _fromForm());
     setState(() {
@@ -216,6 +228,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       _main.clear();
       _helping.clear();
       _isCardio = false;
+      _isHold = false;
     });
   }
 
@@ -225,6 +238,8 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         primary: _main.toList(),
         secondary: _helping.toList(),
         cardio: _isCardio,
+        hold: _isHold,
+        bodyweight: _isHold,
       );
 
   Future<void> _delete(PresetExercise p) async {
@@ -255,6 +270,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         ..clear()
         ..addAll(p.secondary);
       _isCardio = p.cardio;
+      _isHold = p.hold;
       _autofilled = true;
     });
     FocusScope.of(context).unfocus(); // hide the keyboard so the chips show
@@ -284,6 +300,8 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
     return Text.rich(TextSpan(children: [
       if (p.cardio)
         const TextSpan(text: 'Cardio · ', style: TextStyle(color: kMuted)),
+      if (p.hold)
+        const TextSpan(text: 'Hold · ', style: TextStyle(color: kMuted)),
       TextSpan(
         text: p.primary.map((m) => m.label).join(' · '),
         style: const TextStyle(color: Color(0xFFDDE3EA)),
@@ -424,11 +442,11 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
 
   /// Three rows of tabs, so every group is one tap away without scrolling.
   Widget _tabs() {
-    final names = [
-      _yoursTab,
-      for (final region in BodyRegion.values) region.label,
-      _cardioTab,
-      _allTab,
+    final areas = [for (final region in BodyRegion.values) region.label];
+    final rows = [
+      [_yoursTab, ...areas.take(3)],
+      areas.skip(3),
+      [_cardioTab, _holdTab, _allTab],
     ];
     Widget tab(String name) {
       final selected = name == _tab;
@@ -463,8 +481,8 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
       padding: const EdgeInsets.fromLTRB(13, 8, 13, 4),
       child: Column(
         children: [
-          for (var i = 0; i < names.length; i += 3)
-            Row(children: [for (final name in names.skip(i).take(3)) tab(name)]),
+          for (final names in rows)
+            Row(children: [for (final name in names) tab(name)]),
         ],
       ),
     );
@@ -481,7 +499,11 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
         (p.cardio ? kCardioColor : areaColor(p.primary.firstOrNull));
     return ListTile(
       leading: IconBadge(
-          p.cardio ? Icons.directions_run : Icons.fitness_center,
+          p.cardio
+              ? Icons.directions_run
+              : p.hold
+                  ? Icons.timer_outlined
+                  : Icons.fitness_center,
           color: color),
       title: Text(p.name, style: _tileTitle),
       subtitle: _muscleSummary(p),
@@ -613,23 +635,44 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   List<Widget> _typePicker() => [
         Text('Type', style: Theme.of(context).textTheme.titleMedium),
         const Text(
-          'Choose Cardio to log time and pauses instead of sets.',
+          'Choose Cardio to log time and pauses instead of sets, or Isometric '
+          'to log how long you hold each set instead of reps.',
           style: TextStyle(color: kMuted),
         ),
         const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ActionChip(
-            avatar: Icon(Icons.directions_run,
-                size: 18, color: _isCardio ? Colors.white : asText(kCardioColor)),
-            label: const Text(_cardioTab),
-            backgroundColor: _isCardio ? kCardioColor : null,
-            labelStyle: TextStyle(
-              color: Colors.white,
-              fontWeight: _isCardio ? FontWeight.w600 : null,
+        Wrap(
+          spacing: 8,
+          children: [
+            ActionChip(
+              avatar: Icon(Icons.directions_run,
+                  size: 18,
+                  color: _isCardio ? Colors.white : asText(kCardioColor)),
+              label: const Text(_cardioTab),
+              backgroundColor: _isCardio ? kCardioColor : null,
+              labelStyle: TextStyle(
+                color: Colors.white,
+                fontWeight: _isCardio ? FontWeight.w600 : null,
+              ),
+              onPressed: () => setState(() {
+                _isCardio = !_isCardio;
+                _isHold = false;
+              }),
             ),
-            onPressed: () => setState(() => _isCardio = !_isCardio),
-          ),
+            ActionChip(
+              avatar: Icon(Icons.timer_outlined,
+                  size: 18, color: _isHold ? Colors.black : kBlue),
+              label: const Text(_holdTab),
+              backgroundColor: _isHold ? kBlue : null,
+              labelStyle: TextStyle(
+                color: _isHold ? Colors.black : Colors.white,
+                fontWeight: _isHold ? FontWeight.w600 : null,
+              ),
+              onPressed: () => setState(() {
+                _isHold = !_isHold;
+                _isCardio = false;
+              }),
+            ),
+          ],
         ),
       ];
 

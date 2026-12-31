@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'cardio.dart';
 import 'cardio_effort.dart';
 import 'muscle_target.dart';
@@ -38,6 +40,56 @@ double _hardCardioSets(Exercise e) {
   });
 }
 
+/// A hold of this many seconds counts as one hard set. A normal set of 10 reps
+/// keeps a muscle working for about as long, and 3 to 5 of these holds are the
+/// 80 to 150 seconds a session that Lum and Barbosa (2019) suggest for building
+/// muscle. There is no exact way to compare the two, so this is a choice.
+const int kHoldSecondsPerSet = 30;
+
+/// One hold never counts as more than this many sets (reached at 3 minutes).
+const double kMaxHoldSets = 2;
+
+/// How many hard sets a hold of [seconds] counts as. Up to 30 seconds every
+/// second counts the same. After that they add as little as extra reps do in
+/// [_repFactor], because a hold that can go on for so long is an easy one.
+double holdCredit(num seconds) {
+  final sets = seconds / kHoldSecondsPerSet;
+  return sets <= 1
+      ? math.max(0, sets.toDouble())
+      : math.min(kMaxHoldSets, 1 + 0.2 * (sets - 1));
+}
+
+/// The same for a whole set. Two sides count as the average of both, because
+/// each of them only worked its own muscles.
+double _holdFactor(SetEntry s) => s.isUnilateral
+    ? (holdCredit(s.holdSeconds ?? 0) + holdCredit(s.rightHoldSeconds ?? 0)) / 2
+    : holdCredit(s.holdSeconds ?? 0);
+
+double _bonus(SetEntry s) =>
+    s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
+
+/// How many hard sets the holds in [e] count as. [heaviest] is the most weight
+/// (added weight, for bodyweight exercises) you ever held in this exercise.
+///
+/// It only goes by the time, the weight and whether it was to failure, so there
+/// is no intensity to rate.
+double holdSets(Exercise e, {double heaviest = 0}) => e.sets.fold(
+    0,
+    (sum, s) =>
+        sum +
+        _holdLoad(e, s, heaviest + (s.bodyWeight ?? 0)) *
+            _holdFactor(s) *
+            _bonus(s));
+
+/// The weight of a hold compared with the [heaviest]: half of that is half the
+/// work. 1 if they can't be compared, e.g. without knowing your body weight.
+double _holdLoad(Exercise e, SetEntry s, double? heaviest) =>
+    heaviest == null ||
+            heaviest <= 0 ||
+            (e.bodyweight && s.bodyWeight == null)
+        ? 1
+        : (s.totalLoad / heaviest).clamp(kMinEffort, 1.0);
+
 /// A set counts as this much for the muscles that only help.
 const double kHelpingShare = 0.5;
 
@@ -51,17 +103,25 @@ const double kBodyweightEffort = 0.8;
 const double kFailureBonus = 1.15;
 
 /// Sets are only compared with others that share this key. Different equipment
-/// isn't comparable, and sets that include your body weight are kept apart from
-/// ones that only list the added weight.
-typedef _LiftKey = (String name, String? equipment, bool withBodyWeight);
+/// isn't comparable, and neither are holds and reps. Sets that include your body
+/// weight are kept apart from ones that only list the added weight.
+typedef _LiftKey = (
+  String name,
+  String? equipment,
+  bool withBodyWeight,
+  bool hold,
+);
 
 _LiftKey _key(Exercise e, String? equipment, SetEntry s) =>
-    (e.key, equipment, s.bodyWeight != null);
+    (e.key, equipment, s.bodyWeight != null, s.isHold);
 
-/// Estimated one-rep max for a set (Epley formula). 0 if no weight was used.
-double _e1rm(SetEntry s) => (s.totalLoad <= 0 || s.reps <= 0)
+/// Estimated one-rep max for a set (Epley formula), or just the weight for a
+/// hold. 0 if no weight was used.
+double _e1rm(SetEntry s) => (s.totalLoad <= 0 || s.amount <= 0)
     ? 0
-    : s.totalLoad * (1 + s.reps / 30);
+    : s.isHold
+        ? s.totalLoad
+        : s.totalLoad * (1 + s.reps / 30);
 
 typedef ReferenceMaxes = Map<_LiftKey, double>;
 
@@ -90,7 +150,7 @@ ReferenceMaxes referenceMaxes(Iterable<Exercise> history) {
 /// How heavy one set was, 0.2 .. 1.0, compared to your best on that exercise.
 /// At or above ~90% of your best = full credit, ~50% or lower = minimum.
 double _loadEffort(SetEntry s, double? reference) {
-  // Nothing to compare, e.g. a plank or a pull-up without your body weight.
+  // Nothing to compare, e.g. a pull-up without your body weight.
   if (reference == null || s.totalLoad <= 0) return kBodyweightEffort;
   final r = _e1rm(s) / reference;
   return ((r - 0.5) / 0.4).clamp(kMinEffort, 1.0).toDouble();
@@ -179,7 +239,7 @@ MuscleStats computeMuscleStats(
 
   for (final e in list) {
     // Attempts without a finished rep are logged but aren't training volume.
-    final sets = e.sets.where((s) => s.hasReps).toList();
+    final sets = e.sets.where((s) => s.hasWork).toList();
     if (!e.isDone) continue;
     final target = targetOf(e);
     if (target == null) {
@@ -194,13 +254,18 @@ MuscleStats computeMuscleStats(
     var hardSets = 0.0;
     final equipment = e.equipmentKey;
     for (final s in sets) {
-      final bonus = s.outcome == SetOutcome.completed ? 1.0 : kFailureBonus;
-      hardSets +=
-          _loadEffort(s, refs[_key(e, equipment, s)]) * _repFactor(s.reps) * bonus;
+      final best = refs[_key(e, equipment, s)];
+      hardSets += _bonus(s) *
+          (s.isHold
+              ? _holdLoad(e, s, best) * _holdFactor(s)
+              : _loadEffort(s, best) * _repFactor(s.reps));
     }
+    // A hold's time and weight already say how hard it was.
     hardSets = e.isTimed
         ? _hardCardioSets(e)
-        : hardSets * _exerciseMultiplier(e);
+        : e.hold
+            ? hardSets
+            : hardSets * _exerciseMultiplier(e);
 
     for (final m in target.primary) {
       primary[m] = (primary[m] ?? 0) + count;

@@ -627,12 +627,14 @@ class AppStore extends ChangeNotifier {
     List<String> primary,
     List<String> secondary, {
     bool cardio = false,
+    bool hold = false,
   }) {
     final edit = {
       'name': name,
       'primary': primary,
       'secondary': secondary,
       'cardio': cardio,
+      'hold': hold,
     };
     exerciseEdits[key] = edit;
     notifyListeners();

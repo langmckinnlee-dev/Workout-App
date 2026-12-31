@@ -61,7 +61,8 @@ enum WeeklyGoal {
           'Counts every set of an exercise that mainly works your $name.',
         cardio => 'Pauses don\'t count.',
         weight => 'Weight times reps, added up over every set.',
-        records => 'Beat your heaviest set in an exercise you did before.',
+        records => 'Beat your heaviest set or longest hold in an exercise you '
+            'did before.',
         reps => 'Left and right both count.',
         variety => 'Each exercise counts once a week, cardio too.',
         bigDay => 'Only your best day counts, so you can try again.',
@@ -138,9 +139,9 @@ double liftedWeight(Iterable<Exercise> exercises) => exercises.fold(
             s.weight * s.reps +
             (s.rightWeight ?? 0) * (s.rightReps ?? 0)));
 
-/// Sets with at least one rep.
+/// Sets with at least one rep, or a second held.
 int finishedSets(Iterable<Exercise> exercises) => exercises.fold(
-    0, (sum, e) => sum + (e.isTimed ? 0 : e.sets.where((s) => s.hasReps).length));
+    0, (sum, e) => sum + (e.isTimed ? 0 : e.sets.where((s) => s.hasWork).length));
 
 /// Weekly contests between two friends, with a running score. Once it has
 /// started, it stays for as long as they are friends.

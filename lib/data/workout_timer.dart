@@ -4,7 +4,8 @@ import 'set_drafts.dart';
 
 /// Times one thing at once: either a set, or the rest after it. Starting a set
 /// ends the rest, and finishing a set starts the next rest. A stretch of cardio
-/// is timed like a set, and its pauses like rests.
+/// is timed like a set, and its pauses like rests. So is a hold, one side at a
+/// time.
 ///
 /// It compares clock times instead of counting ticks, so it stays right while
 /// the page is closed or the phone is locked. Like unsaved sets, it is only in
@@ -29,6 +30,9 @@ class WorkoutTimer extends ChangeNotifier {
   String? get cardioId =>
       _draft?.cardioId ?? (isCardioPaused ? _pausedId : null);
 
+  /// The set being timed, if it's a hold.
+  SetDraft? get hold => (_draft?.isHold ?? false) ? _draft : null;
+
   bool get isTimingCardio => _draft?.cardioId != null;
   bool get isCardioPaused => isResting && _pausedId != null;
   bool isPaused(String cardioId) => isResting && _pausedId == cardioId;
@@ -40,7 +44,8 @@ class WorkoutTimer extends ChangeNotifier {
     if (isTimingSet) _record();
     // Resting after a set isn't a pause in the cardio that follows.
     final id = draft.cardioId;
-    if (isResting && (id == null || isPaused(id))) {
+    // Changing sides in the middle of a set isn't the rest before it.
+    if (isResting && !draft.wasTimed && (id == null || isPaused(id))) {
       draft.restSeconds = elapsed.inSeconds;
     }
     _change(draft: draft);
@@ -61,7 +66,7 @@ class WorkoutTimer extends ChangeNotifier {
   }
 
   void _record() {
-    final draft = _draft!..setSeconds = elapsed.inSeconds;
+    final draft = _draft!..record(elapsed.inSeconds);
     draft.onFinished?.call(draft);
   }
 

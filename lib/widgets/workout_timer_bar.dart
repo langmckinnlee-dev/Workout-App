@@ -38,8 +38,15 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
 
   late final Timer _tick;
 
-  /// How long the rest was at the last tick, or null if it wasn't one.
-  int? _rested;
+  /// How long the rest or hold was at the last tick, or null if it was neither.
+  int? _before;
+
+  /// When to alert, and the time to beat for a hold. Null for no alert.
+  int? get _goal => widget.timer.isTimingSet
+      ? widget.timer.hold?.holdGoal
+      : widget.timer.isCardioPaused
+          ? null
+          : widget.restGoal;
 
   @override
   void initState() {
@@ -53,15 +60,17 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
     });
   }
 
-  /// Vibrates and beeps at the moment the rest is long enough.
+  /// Vibrates and beeps at the moment the rest is long enough, or the hold as
+  /// long as last time.
   void _alert() {
     final timer = widget.timer;
-    final before = _rested;
-    final now = timer.isResting && !timer.isCardioPaused
+    final before = _before;
+    final now = timer.hold != null ||
+            (timer.isResting && !timer.isCardioPaused)
         ? timer.elapsed.inSeconds
         : null;
-    _rested = now;
-    final goal = widget.restGoal;
+    _before = now;
+    final goal = _goal;
     if (goal == null || before == null || now == null) return;
     if (before < goal && now >= goal) {
       HapticFeedback.vibrate();
@@ -113,12 +122,15 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
           if (!timer.isTimingSet && !timer.isResting) return const SizedBox();
           final cardio = timer.isTimingCardio || timer.isCardioPaused;
           final resting = !timer.isTimingSet && !cardio;
-          final goal = resting ? widget.restGoal : null;
+          final hold = timer.hold;
+          final goal = _goal;
           final seconds = timer.elapsed.inSeconds;
           final go = goal != null && seconds >= goal;
           final (label, color) = switch ((timer.isTimingSet, cardio)) {
             (true, true) => ('Cardio', kBlue),
-            (true, false) => ('Set', kBlue),
+            (true, false) => hold == null
+                ? ('Set', kBlue)
+                : (hold.holdName, go ? kGreen : kBlue),
             (false, true) => ('Paused', kOrange),
             (false, false) => go ? ('Go!', kOrange) : ('Rest', kGreen),
           };
@@ -134,8 +146,18 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                 Icon(Icons.timer_outlined, color: color),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    '$label  ${formatSeconds(seconds)}',
+                  child: Text.rich(
+                    TextSpan(
+                      text: '$label  ${formatSeconds(seconds)}',
+                      children: [
+                        if (hold != null && goal != null)
+                          TextSpan(
+                            text: '  / ${formatSeconds(goal)}',
+                            semanticsLabel: ', to beat: ${formatSeconds(goal)}',
+                            style: const TextStyle(color: kMuted, fontSize: 16),
+                          ),
+                      ],
+                    ),
                     style: TextStyle(
                       color: color,
                       fontSize: 24,
@@ -149,7 +171,11 @@ class _WorkoutTimerBarState extends State<WorkoutTimerBar> {
                 if (timer.isTimingSet)
                   TextButton(
                     onPressed: timer.finishSet,
-                    child: Text(cardio ? 'Pause' : 'Finish set'),
+                    child: Text(cardio
+                        ? 'Pause'
+                        : hold == null
+                            ? 'Finish set'
+                            : 'Finish'),
                   ),
                 IconButton(
                   icon: Icon(cardio ? Icons.check : Icons.close, size: 18),

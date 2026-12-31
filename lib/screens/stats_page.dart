@@ -299,6 +299,7 @@ class StatsPageState extends State<StatsPage> {
     final sets = countSets(exercises);
     final volume = store.volumeFor(today);
     final cardio = cardioSeconds(exercises);
+    final held = heldSeconds(exercises);
     final past = store.workoutDays();
     final suggestion = started ? null : suggestWorkout(store.workouts, today);
 
@@ -324,7 +325,9 @@ class StatsPageState extends State<StatsPage> {
             started
                 ? volume == 0 && cardio > 0
                     ? '${formatMinutes(cardio)} of cardio'
-                    : '${formatNumber(volume)} lb'
+                    : volume == 0 && held > 0
+                        ? '${formatSeconds(held)} held'
+                        : '${formatNumber(volume)} lb'
                 : 'Ready to lift?',
             style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w900),
           ),

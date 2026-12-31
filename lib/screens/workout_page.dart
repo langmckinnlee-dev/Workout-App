@@ -32,7 +32,11 @@ Future<bool> addExerciseTo(BuildContext context, DateTime date) async {
     exercise.customEquipment = last.customEquipment;
     exercise.distanceUnit = last.distanceUnit;
     exercise.note = last.note;
-    exercise.bodyweight = exercise.bodyweight || last.bodyweight;
+    // Holds start with it on, so there it can also have been turned off.
+    exercise.bodyweight = exercise.hold && last.hold
+        ? last.bodyweight
+        : exercise.bodyweight || last.bodyweight;
+    exercise.hold = exercise.hold || last.hold;
     exercise.unilateral = exercise.unilateral || last.unilateral;
   }
   store.exercisesFor(date).add(exercise);
@@ -203,6 +207,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         final sets = countSets(exercises);
         final volume = _store.volumeFor(widget.date);
         final cardio = cardioSeconds(exercises);
+        final held = heldSeconds(exercises);
 
         return Scaffold(
           appBar: PageAppBar(
@@ -239,8 +244,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         flex: 2,
                         child: volume == 0 && cardio > 0
                             ? BigStat(formatMinutes(cardio), 'of cardio')
-                            : BigStat('${formatNumber(volume)} lb',
-                                'total volume'),
+                            : volume == 0 && held > 0
+                                ? BigStat(formatSeconds(held), 'held')
+                                : BigStat('${formatNumber(volume)} lb',
+                                    'total volume'),
                       ),
                       Expanded(
                         child: BigStat('$sets', sets == 1 ? 'set' : 'sets'),

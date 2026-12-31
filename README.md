@@ -30,6 +30,8 @@ with Flutter and Firebase.
 - Daily water tracking with a goal
 - A chart of your body weight, which friends can't see
 - Cardio by time and distance
+- Isometric holds by time instead of reps, with or without weight. How long you
+  held decides how hard your muscles worked
 - Friends, added by code, who can see each other's last 30 days of workouts
 - Weekly one-on-one challenges: the challenged friend spins a wheel that picks
   the goal, and the best score that reaches it wins the week. Giving up hands

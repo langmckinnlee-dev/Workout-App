@@ -4,19 +4,26 @@ import 'workout_summary.dart';
 
 /// The same exercise with the same setup, but without any sets. Sets suggest
 /// last time's numbers by themselves.
-Exercise again(Exercise e) => Exercise(
-      e.name,
-      primary: e.primary,
-      secondary: e.secondary,
-      intensity: e.intensity,
-      unilateral: e.unilateral,
-      bodyweight: e.bodyweight,
-      cardio: e.cardio,
-      equipment: e.equipment,
-      customEquipment: e.customEquipment,
-      distanceUnit: e.distanceUnit,
-      note: e.note,
-    );
+///
+/// Planks were logged by reps before there were holds, and become one here.
+Exercise again(Exercise e) {
+  final newHold = !e.hold &&
+      kPresetExercises.any((p) => p.hold && p.name.toLowerCase() == e.key);
+  return Exercise(
+    e.name,
+    primary: e.primary,
+    secondary: e.secondary,
+    intensity: e.intensity,
+    unilateral: e.unilateral,
+    bodyweight: e.bodyweight || newHold,
+    hold: e.hold || newHold,
+    cardio: e.cardio,
+    equipment: e.equipment,
+    customEquipment: e.customEquipment,
+    distanceUnit: e.distanceUnit,
+    note: e.note,
+  );
+}
 
 /// The kind of workout, without the abs or cardio that was added to it: a leg
 /// day with abs is still a leg day.

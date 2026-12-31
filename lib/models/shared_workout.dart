@@ -36,7 +36,9 @@ bool _canShow(Exercise e) {
           fine(s.bodyWeight) &&
           fine(s.meters) &&
           s.reps.abs() < 1e6 &&
-          (s.rightReps ?? 0).abs() < 1e6);
+          (s.rightReps ?? 0).abs() < 1e6 &&
+          (s.holdSeconds ?? 0).abs() < 1e6 &&
+          (s.rightHoldSeconds ?? 0).abs() < 1e6);
 }
 
 /// Reads what [sharedDay] made. Skips anything that can't be read, because it

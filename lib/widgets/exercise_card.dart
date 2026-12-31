@@ -13,6 +13,7 @@ import 'cardio_log.dart';
 import 'celebration.dart';
 import 'confirm_dialog.dart';
 import 'equipment_chip.dart';
+import 'hold_work.dart';
 import 'muscle_sheet.dart';
 import 'plates_sheet.dart';
 import 'set_box.dart';
@@ -47,7 +48,8 @@ class ExerciseCard extends StatefulWidget {
   /// What the user weighs, saved with each bodyweight set. Null if not set.
   final double? bodyWeight;
 
-  /// The heaviest set so far with this equipment, if there is one.
+  /// The heaviest set so far with this equipment, if there is one. For holds,
+  /// the reps are seconds.
   final ({double weight, int reps})? best;
 
   /// What was done last time with this equipment, if there was a last time.
@@ -116,18 +118,18 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
     final then = widget.last?.sets.elementAtOrNull(exercise.sets.length + i);
     final before = exercise.sets.lastOrNull;
-    if (then != null && then.hasReps) {
+    if (then != null && then.hasWork) {
       copy(then);
     } else if (i > 0) {
       draft.suggestSameAs(_drafts[i - 1]);
-    } else if (before != null && before.hasReps) {
+    } else if (before != null && before.hasWork) {
       copy(before);
     } else {
       draft.clear();
     }
   }
 
-  /// Saves a change to the equipment or bodyweight. Last time's numbers are
+  /// Saves a change to the equipment or another option. Last time's numbers are
   /// then different, so sets the user hasn't touched are filled in again.
   void _setupChanged() {
     widget.onChanged?.call();
@@ -151,10 +153,18 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   bool _isTiming(SetDraft d) => widget.timer?.isTiming(d) ?? false;
 
-  /// Times the first set that hasn't been timed yet, adding one if needed.
+  /// The first set that hasn't been timed yet, if there is one. A hold on two
+  /// sides is timed once for each.
+  SetDraft? get _nextToTime => _drafts
+      .where((d) =>
+          d.canTime(hold: exercise.hold, bothSides: exercise.unilateral))
+      .firstOrNull;
+
+  /// Times [_nextToTime], adding a set if needed.
   void _startSet() {
-    var draft = _drafts.where((d) => d.setSeconds == null).firstOrNull;
-    draft ??= _newDraft();
+    final draft = (_nextToTime ?? _newDraft())
+      ..prepareTimer(hold: exercise.hold, bothSides: exercise.unilateral);
+    FocusScope.of(context).unfocus();
     widget.timer!.startSet(draft); // also rebuilds this card
   }
 
@@ -173,11 +183,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
     // The sets may have been reloaded while the dialog was open.
     if (numbers == null || !mounted || i >= exercise.sets.length) return;
-    setState(() => exercise.sets[i]
-      ..weight = numbers.weight
-      ..reps = numbers.reps
-      ..rightWeight = numbers.rightWeight
-      ..rightReps = numbers.rightReps);
+    setState(() => exercise.sets[i].change(numbers.weight, numbers.reps,
+        numbers.rightWeight, numbers.rightReps));
     widget.onChanged?.call();
   }
 
@@ -237,16 +244,18 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final top = heaviest(sets);
     if (widget.last == null || old == null || top == null) return;
     final pounds = top.weight - old.weight;
-    final reps = top.reps - old.reps;
-    if (pounds < 0 || (pounds == 0 && reps <= 0)) return;
+    final more = top.reps - old.reps;
+    if (pounds < 0 || (pounds == 0 && more <= 0)) return;
     celebrate(
       context,
       title: 'New personal best!',
       message:
-          '${exercise.name}: ${exercise.loadText(top.weight)} × ${top.reps}',
+          '${exercise.name}: ${exercise.setText(top.weight, top.reps)}',
       extra: pounds > 0
           ? '+${formatWeight(double.parse(pounds.toStringAsFixed(2)))} lb'
-          : '+$reps rep${reps == 1 ? '' : 's'}',
+          : exercise.hold
+              ? '+${formatSeconds(more)}'
+              : '+$more rep${more == 1 ? '' : 's'}',
     );
   }
 
@@ -254,6 +263,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
   void _save() {
     final saved = <SetDraft>[];
     final sets = <SetEntry>[];
+    final hold = exercise.hold;
+    // The time of a hold goes in its box, so that has to stop first.
+    if (hold && _drafts.any(_isTiming)) widget.timer!.finishSet();
 
     for (final d in _toSave) {
       final numbers = readSet(d,
@@ -272,9 +284,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
       saved.add(d);
       sets.add(SetEntry(
         weight: numbers.weight,
-        reps: numbers.reps,
+        reps: hold ? 0 : numbers.reps,
         rightWeight: numbers.rightWeight,
-        rightReps: numbers.rightReps,
+        rightReps: hold && numbers.rightReps != null ? 0 : numbers.rightReps,
+        holdSeconds: hold ? numbers.reps : null,
+        rightHoldSeconds: hold ? numbers.rightReps : null,
         outcome: d.outcome,
         bodyWeight: exercise.bodyweight ? widget.bodyWeight : null,
         setSeconds:
@@ -296,7 +310,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     if (timer != null) {
       if (saved.any(timer.isTiming)) {
         timer.finishSet();
-      } else if (!timer.isTimingSet && saved.last.setSeconds == null) {
+      } else if (!timer.isTimingSet && !saved.last.wasTimed) {
         timer.startRest(); // the set wasn't timed, so it ended about now
       }
     }
@@ -320,18 +334,21 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ? kCardioColor
       : areaColor(targetOf(exercise)?.primary.firstOrNull, orElse: kBlue);
 
-  IconData get _icon =>
-      isCardio(exercise) ? Icons.directions_run : Icons.accessibility_new;
+  IconData get _icon => isCardio(exercise)
+      ? Icons.directions_run
+      : exercise.hold
+          ? Icons.timer_outlined
+          : Icons.accessibility_new;
 
   /// The logged set that is the personal best, or -1 if it was another day.
   int get _bestIndex {
     final best = widget.best;
     if (best == null) return -1;
     return exercise.sets.indexWhere((s) =>
-        (s.reps > 0 && (weight: s.weight, reps: s.reps) == best) ||
+        (s.amount > 0 && (weight: s.weight, reps: s.amount) == best) ||
         (s.isUnilateral &&
-            s.rightReps! > 0 &&
-            (weight: s.rightWeight!, reps: s.rightReps!) == best));
+            s.rightAmount! > 0 &&
+            (weight: s.rightWeight!, reps: s.rightAmount!) == best));
   }
 
   @override
@@ -398,7 +415,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
               _options(),
             ],
             const SizedBox(height: 14),
-            _intensity(),
+            // The time and weight of a hold already say how hard it was.
+            exercise.hold
+                ? HoldWork(exercise, heaviest: widget.best?.weight ?? 0)
+                : _intensity(),
           ],
         ),
       ),
@@ -493,8 +513,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                           Text(
                             'Personal best'
                             '${equipment == null ? '' : ' ($equipment)'}'
-                            ': ${exercise.loadText(best.weight)}'
-                            ' × ${best.reps}',
+                            ': ${exercise.setText(best.weight, best.reps)}',
                             style: style,
                           ),
                         if (widget.last case final last?)
@@ -543,7 +562,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
                               formatDistance(
                                   exercise.meters, distanceUnitOf(exercise)),
                           ].join(' · ')
-                    : '${formatNumber(exercise.volume)} lb total',
+                    : exercise.hold
+                        ? '${formatSeconds(heldSeconds([exercise]))} held'
+                        : '${formatNumber(exercise.volume)} lb total',
                 style: const TextStyle(
                     color: kGreen, fontWeight: FontWeight.w600),
               ),
@@ -569,6 +590,16 @@ class _ExerciseCardState extends State<ExerciseCard> {
   Widget _actions() {
     final timer = widget.timer;
     final timing = _drafts.any(_isTiming);
+    final what = !exercise.hold
+        ? 'set'
+        : !exercise.unilateral
+            ? 'hold'
+            : (timing
+                    ? _drafts.firstWhere(_isTiming)
+                    : _nextToTime)?.rightIsNext ??
+                    false
+                ? 'right'
+                : 'left';
     final saving = _toSave;
     // Says which sets it saves if some would stay on the card.
     final saveLabel = saving.isEmpty || saving.length == _drafts.length
@@ -598,8 +629,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
           children: [
             if (timer != null) ...[
               timing
-                  ? button('Finish set', Icons.stop, timer.finishSet)
-                  : button('Start set', Icons.timer_outlined, _startSet),
+                  ? button('Finish $what', Icons.stop, timer.finishSet)
+                  : button('Start $what', Icons.timer_outlined, _startSet),
               const SizedBox(width: 10),
             ],
             button('Add set', Icons.add, _addSet),
@@ -666,6 +697,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               custom: widget.customEquipment,
               onChanged: _setEquipment,
             ),
+            toggle('Isometric', exercise.hold, (v) => exercise.hold = v),
             toggle('Bodyweight', exercise.bodyweight,
                 (v) => exercise.bodyweight = v),
             toggle('Left / right', exercise.unilateral,
@@ -694,7 +726,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               widget.bodyWeight == null
-                  ? 'Set your body weight in Settings to count it in volume.'
+                  ? exercise.hold
+                      ? 'Set your body weight in Settings to compare holds '
+                          'with and without added weight.'
+                      : 'Set your body weight in Settings to count it in '
+                          'volume.'
                   : 'Counts your ${formatWeight(widget.bodyWeight!)} lb, '
                       'plus any weight you add.',
               style: const TextStyle(color: kMuted, fontSize: 13),

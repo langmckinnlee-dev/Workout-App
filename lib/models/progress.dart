@@ -10,6 +10,8 @@ enum ProgressMetric {
   oneRep('Est. max'),
   reps('Most reps'),
   volume('Total'),
+  longest('Longest'),
+  held('Total time'),
   time('Time'),
   distance('Distance');
 
@@ -17,14 +19,21 @@ enum ProgressMetric {
 
   final String label;
 
-  /// The number to draw for one session: pounds, reps, minutes, or the
-  /// exercise's distance unit.
+  /// The number to draw for one session: pounds, reps, minutes (seconds for
+  /// holds), or the exercise's distance unit.
   double valueOf(Exercise exercise, List<SetEntry> sets) => switch (this) {
         weight => heaviest(sets)?.weight ?? 0,
         oneRep => estimatedMax(sets),
         reps => sets.fold(
             0, (most, s) => math.max(most, math.max(s.reps, s.rightReps ?? 0).toDouble())),
         volume => sets.fold(0, (sum, s) => sum + s.volume),
+        longest => sets.fold(
+            0,
+            (most, s) => math.max(
+                most,
+                math.max(s.holdSeconds ?? 0, s.rightHoldSeconds ?? 0)
+                    .toDouble())),
+        held => sets.fold(0, (sum, s) => sum + s.heldSeconds),
         time => sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0)) / 60,
         distance => sets.fold(0.0, (sum, s) => sum + (s.meters ?? 0)) /
             distanceUnitOf(exercise).inMeters,
@@ -35,13 +44,17 @@ enum ProgressMetric {
         weight => '${_short(value)} lb',
         oneRep || volume => '${formatNumber(value)} lb',
         reps => '${_short(value)} rep${value == 1 ? '' : 's'}',
+        longest || held => formatSeconds(value.round()),
         time => '${formatSeconds((value * 60).round())} min',
         distance => '${_short(value)} ${distanceUnitOf(exercise).label}',
       };
 
   /// A round number for the side of the chart.
-  String formatTick(double value) =>
-      value >= 1000 ? formatNumber(value) : _short(value);
+  String formatTick(double value) => this == longest || this == held
+      ? formatSeconds(value.round())
+      : value >= 1000
+          ? formatNumber(value)
+          : _short(value);
 
   static String _short(double value) =>
       formatWeight(double.parse(value.toStringAsFixed(2)));
@@ -74,6 +87,13 @@ List<ProgressMetric> metricsFor(Exercise exercise, List<Session> sessions) {
     ];
   }
   final weighted = any(ProgressMetric.weight);
+  if (exercise.hold) {
+    return [
+      ProgressMetric.longest,
+      ProgressMetric.held,
+      if (weighted) ProgressMetric.weight,
+    ];
+  }
   return [
     if (weighted) ProgressMetric.weight,
     if (!exercise.bodyweight && any(ProgressMetric.oneRep))

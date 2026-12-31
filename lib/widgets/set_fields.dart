@@ -46,13 +46,14 @@ SetNumbers? readSet(SetDraft draft,
 }
 
 /// The weight and reps boxes of one set, with a line for each side if
-/// [bothSides].
+/// [bothSides]. A [hold] has seconds instead of reps.
 class SetFields extends StatelessWidget {
   const SetFields({
     super.key,
     required this.draft,
     required this.bodyweight,
     required this.bothSides,
+    this.hold = false,
     required this.onChanged,
     this.suggested = true,
   });
@@ -64,6 +65,7 @@ class SetFields extends StatelessWidget {
   final bool suggested;
   final bool bodyweight;
   final bool bothSides;
+  final bool hold;
 
   /// Called after the user types something.
   final VoidCallback onChanged;
@@ -87,7 +89,7 @@ class SetFields extends StatelessWidget {
             if (side != null) SideName(side),
             _box(weight, bodyweight ? '+ lb' : 'lb', decimal: true),
             const SizedBox(width: 8),
-            _box(reps, 'reps', decimal: false),
+            _box(reps, hold ? 'sec' : 'reps', decimal: false),
           ],
         ),
       );
@@ -102,6 +104,7 @@ class SetFields extends StatelessWidget {
           color: draft.touched || !suggested ? Colors.white : kMuted,
           onChanged: () {
             draft.touched = true;
+            if (!decimal) draft.secondsTyped = true;
             onChanged();
           },
         ),
@@ -128,6 +131,7 @@ Future<SetNumbers?> showEditSetDialog(
   required SetEntry set,
   required bool bodyweight,
 }) =>
+    // The reps are seconds if it's a hold.
     showDialog<SetNumbers>(
       context: context,
       builder: (_) => _EditSetDialog(title, set, bodyweight),
@@ -167,6 +171,7 @@ class _EditSetDialogState extends State<_EditSetDialog> {
         suggested: false,
         bodyweight: widget.bodyweight,
         bothSides: widget.set.isUnilateral,
+        hold: widget.set.isHold,
         onChanged: () => setState(() {}),
       ),
       actions: [

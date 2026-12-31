@@ -83,7 +83,11 @@ class _LiftsPageState extends State<LiftsPage> {
         child: Row(
           children: [
             IconBadge(
-              e.isTimed ? Icons.directions_run : Icons.show_chart,
+              e.isTimed
+                  ? Icons.directions_run
+                  : e.hold
+                      ? Icons.timer_outlined
+                      : Icons.show_chart,
               color: e.isTimed
                   ? kCardioColor
                   : areaColor(targetOf(e)?.primary.firstOrNull, orElse: kBlue),
@@ -97,7 +101,7 @@ class _LiftsPageState extends State<LiftsPage> {
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w800)),
                   if (best != null && !e.isTimed)
-                    Text('Best: ${e.loadText(best.weight)} × ${best.reps}'),
+                    Text('Best: ${e.setText(best.weight, best.reps)}'),
                   Text(
                     [
                       ?e.equipmentName,

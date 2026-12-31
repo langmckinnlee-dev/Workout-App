@@ -7,13 +7,25 @@ bool _comparable(Exercise a, Exercise b) =>
     a.key == b.key &&
     a.equipmentKey == b.equipmentKey &&
     a.bodyweight == b.bodyweight &&
+    a.hold == b.hold &&
     a.isTimed == b.isTimed;
 
-typedef ComparableKey = (String, String?, bool, bool);
+typedef ComparableKey = ({
+  String name,
+  String? equipment,
+  bool bodyweight,
+  bool hold,
+  bool cardio,
+});
 
 /// The same for exercises whose numbers can be compared.
-ComparableKey comparableKey(Exercise e) =>
-    (e.key, e.equipmentKey, e.bodyweight, e.isTimed);
+ComparableKey comparableKey(Exercise e) => (
+      name: e.key,
+      equipment: e.equipmentKey,
+      bodyweight: e.bodyweight,
+      hold: e.hold,
+      cardio: e.isTimed,
+    );
 
 /// Everything finished for one exercise on one day.
 typedef Session = ({DateTime day, List<SetEntry> sets});
@@ -47,8 +59,9 @@ Session? lastTime(Map<DateTime, List<Exercise>> workouts, Exercise exercise,
         .where((s) => s.day.isBefore(dayKey(day)))
         .lastOrNull;
 
-/// What was done, e.g. "135 lb × 8, 8 · 145 lb × 6". Left and right are split
-/// with a slash. Attempts without a single rep are left out.
+/// What was done, e.g. "135 lb × 8, 8 · 145 lb × 6", or "BW for 1:00, 0:45" for
+/// holds. Left and right are split with a slash. Attempts without a single rep
+/// are left out.
 String setsText(Exercise exercise, List<SetEntry> sets) {
   if (exercise.isTimed) {
     final seconds = sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0));
@@ -60,22 +73,27 @@ String setsText(Exercise exercise, List<SetEntry> sets) {
   }
   final groups = <(String, List<String>)>[];
   for (final s in sets) {
-    if (!s.hasReps) continue;
+    if (!s.hasWork) continue;
     final load = [
       exercise.loadText(s.weight),
       if (s.isUnilateral && s.rightWeight != s.weight)
         exercise.loadText(s.rightWeight!),
     ].join(' / ');
     if (groups.lastOrNull?.$1 != load) groups.add((load, []));
-    groups.last.$2.add(s.isUnilateral ? '${s.reps}/${s.rightReps}' : '${s.reps}');
+    groups.last.$2.add([s.amount, ?s.rightAmount]
+        .map(exercise.amountText)
+        .join('/'));
   }
-  return [for (final (load, reps) in groups) '$load × ${reps.join(', ')}']
-      .join(' · ');
+  return [
+    for (final (load, amounts) in groups)
+      '$load${exercise.times}${amounts.join(', ')}',
+  ].join(' · ');
 }
 
 /// The heaviest set finished for [exercise] with the same equipment (more reps
 /// wins a tie), or null if there isn't one. For bodyweight exercises the
 /// weight is what was added. Either side of a unilateral set can be the best.
+/// For holds, the reps here are seconds.
 ({double weight, int reps})? personalBest(
     Iterable<Exercise> history, Exercise exercise) {
   return heaviest([
@@ -88,13 +106,13 @@ String setsText(Exercise exercise, List<SetEntry> sets) {
 bool isHeavier(({double weight, int reps}) a, ({double weight, int reps}) b) =>
     a.weight > b.weight || (a.weight == b.weight && a.reps > b.reps);
 
-/// The heaviest side of any of [sets] with at least one rep.
+/// The heaviest side of any of [sets] with at least one rep, or a second held.
 ({double weight, int reps})? heaviest(Iterable<SetEntry> sets) {
   ({double weight, int reps})? best;
   for (final s in sets) {
     for (final (weight, reps) in [
-      (s.weight, s.reps),
-      (s.rightWeight ?? 0.0, s.rightReps ?? 0),
+      (s.weight, s.amount),
+      (s.rightWeight ?? 0.0, s.rightAmount ?? 0),
     ]) {
       if (reps <= 0) continue; // a failed attempt, or no right side
       final side = (weight: weight, reps: reps);

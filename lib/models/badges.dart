@@ -284,7 +284,7 @@ const Map<BadgeGroup, List<(_Count, String, double, String, BadgeLevel)>>
     (_Count.pushUps, 'A thousand push-ups', 1000, 'Do 1,000 push-ups in total', _medium),
     (_Count.dipsInSet, 'Dip dip hooray', 10, 'Do 10 dips in one set', _medium),
     (_Count.legRaisesInSet, 'Hang tough', 15, 'Do 15 hanging leg raises in one set', _hard),
-    (_Count.plankSeconds, 'Steady as a plank', 60, 'Time a plank of 60 seconds', _easy),
+    (_Count.plankSeconds, 'Steady as a plank', 60, 'Hold a plank for 60 seconds', _easy),
   ],
   BadgeGroup.cardio: [
     (_Count.cardioDays, 'Heart starter', 1, 'Log your first cardio', _easy),
@@ -538,7 +538,7 @@ class _Counter {
 
   void _rememberFailed(Exercise e) {
     for (final s in e.sets) {
-      if (s.outcome == SetOutcome.missed && !s.hasReps && s.weight > 0) {
+      if (s.outcome == SetOutcome.missed && !s.hasWork && s.weight > 0) {
         failed.update(comparableKey(e), (w) => math.min(w, s.weight),
             ifAbsent: () => s.weight);
       }
@@ -595,7 +595,9 @@ class _Counter {
     if (cardio) _countCardio(e, traits, day);
     if (traits.plank) {
       for (final s in e.sets) {
-        most(_Count.plankSeconds, s.setSeconds ?? 0);
+        // Planks were logged as normal sets before there were holds.
+        most(_Count.plankSeconds, s.holdSeconds ?? s.setSeconds ?? 0);
+        most(_Count.plankSeconds, s.rightHoldSeconds ?? 0);
       }
     }
     if (e.isTimed) return;
@@ -619,13 +621,13 @@ class _Counter {
     }
   }
 
-  /// Returns how many sets had reps.
+  /// Returns how many sets had reps or were held.
   int _countSets(Exercise e, _Traits traits, _Day day) {
     final key = comparableKey(e);
     final failedBefore = failed[key] ?? double.infinity;
     var sets = 0;
     for (final s in e.sets) {
-      if (!s.hasReps) continue;
+      if (!s.hasWork) continue;
       sets++;
       final weight = _countSet(s, e, traits, day.date);
       if (weight >= failedBefore) add(_Count.failedThenLifted);
@@ -778,8 +780,7 @@ class _Counter {
         most(_Count.recordMonths, climb.months);
       }
       // For body weight exercises, the weight is only what was added.
-      final (_, _, bodyweight, _) = key;
-      if (climb.first > 0 && !bodyweight) {
+      if (climb.first > 0 && !key.bodyweight) {
         most(_Count.stronger, best.weight / climb.first);
       }
     }

@@ -79,10 +79,10 @@ class SetBox extends StatelessWidget {
                         child: Column(
                           children: [
                             _line(set.isUnilateral ? 'Left' : '', set.weight,
-                                set.reps),
+                                set.amount),
                             if (set.isUnilateral)
                               _line(
-                                  'Right', set.rightWeight!, set.rightReps!),
+                                  'Right', set.rightWeight!, set.rightAmount!),
                           ],
                         ),
                       ),
@@ -98,7 +98,7 @@ class SetBox extends StatelessWidget {
       );
 
   /// E.g. "135 lb × 8", after the name of the side if there is one.
-  Widget _line(String side, double weight, int reps) => Row(
+  Widget _line(String side, double weight, int amount) => Row(
         children: [
           if (side.isNotEmpty) SideName(side),
           Flexible(
@@ -106,8 +106,10 @@ class SetBox extends StatelessWidget {
               TextSpan(
                 text: exercise.loadText(weight),
                 children: [
-                  const TextSpan(text: ' × ', style: TextStyle(color: kMuted)),
-                  TextSpan(text: '$reps'),
+                  TextSpan(
+                      text: exercise.times,
+                      style: const TextStyle(color: kMuted)),
+                  TextSpan(text: exercise.amountText(amount)),
                 ],
               ),
               style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
@@ -125,7 +127,7 @@ class SetBox extends StatelessWidget {
                 set.outcome,
                 onOutcome,
                 // A set with no reps can't have been completed.
-                missedOnly: !set.hasReps,
+                missedOnly: !set.hasWork,
               ),
             ),
           ),
@@ -188,6 +190,7 @@ class DraftBox extends StatelessWidget {
                     draft: draft,
                     bodyweight: exercise.bodyweight,
                     bothSides: exercise.unilateral,
+                    hold: exercise.hold,
                     onChanged: onChanged,
                   ),
                   _OutcomeButton(draft.outcome, (outcome) {

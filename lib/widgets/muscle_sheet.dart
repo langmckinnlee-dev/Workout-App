@@ -57,7 +57,7 @@ List<WorkedBy> exercisesWorking(
   final found = <(String, bool), WorkedBy>{};
   for (final e in exercises) {
     final sets =
-        e.isTimed ? 0 : e.sets.where((s) => s.hasReps).length;
+        e.isTimed ? 0 : e.sets.where((s) => s.hasWork).length;
     final target = targetOf(e);
     if (!e.isDone || target == null) continue;
     final main = target.primary.contains(muscle);
@@ -377,6 +377,16 @@ class _WeekSets extends StatelessWidget {
 }
 
 /// "1 set", "2.5 sets"
+/// Where the work of a hold comes from (see [holdSets]).
+const holdExplanation =
+    'The longer you hold, the more your muscles work. $kHoldSecondsPerSet '
+    'seconds count like one hard set of about 10 reps, and 15 seconds like '
+    'half of one. After $kHoldSecondsPerSet seconds, extra time still counts, '
+    'but less: a minute is 1.2 sets and 3 minutes are 2, the most one hold can '
+    'be.\n\n'
+    'Weight counts too: half of the heaviest you have held is half the work. '
+    'Going to failure adds 15%. This is an estimate.';
+
 String _setCount(double sets) {
   final text = formatSets(sets);
   return '$text ${text == '1' ? 'set' : 'sets'}';
@@ -513,6 +523,14 @@ Future<void> showExerciseMuscles(BuildContext context, Exercise exercise) {
             const SizedBox(height: 6),
             Text(cardioEffortText(exercise),
                 style: const TextStyle(fontSize: 15, height: 1.4)),
+          ],
+          if (exercise.hold) ...[
+            const SizedBox(height: 22),
+            Text('How hard a hold is',
+                style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            const Text(holdExplanation,
+                style: TextStyle(fontSize: 15, height: 1.4)),
           ],
         ],
       ),

@@ -22,6 +22,56 @@ class SetDraft {
   /// a suggestion (see [suggest]).
   bool touched = false;
 
+  /// True once the user typed the seconds of a hold themselves.
+  bool secondsTyped = false;
+
+  /// How many sides of a hold the timer has filled in.
+  int _heldSides = 0;
+
+  /// The box that gets the time when the timer stops, for a hold.
+  TextEditingController? _heldBox;
+
+  /// The time to beat for the hold being timed, if there is one.
+  int? holdGoal;
+
+  /// True if the timer is for a hold and not for how long a set took.
+  bool get isHold => _heldBox != null;
+
+  /// What the hold being timed is called, e.g. "Left".
+  String holdName = 'Hold';
+
+  /// True once a set or hold has been timed.
+  bool get wasTimed => setSeconds != null || _heldSides > 0;
+
+  /// True if the next hold is the right side of this set.
+  bool get rightIsNext => _heldSides == 1;
+
+  bool canTime({required bool hold, required bool bothSides}) => hold
+      ? !secondsTyped && _heldSides < (bothSides ? 2 : 1)
+      : setSeconds == null;
+
+  /// Call this before timing the set.
+  void prepareTimer({required bool hold, required bool bothSides}) {
+    _heldBox = !hold ? null : (rightIsNext ? rightReps : reps);
+    // Beat last time, or for the right side what the left one just did.
+    holdGoal = hold ? int.tryParse(reps.text) : null;
+    holdName = !bothSides ? 'Hold' : (rightIsNext ? 'Right' : 'Left');
+  }
+
+  /// Fills in the time of what was just done.
+  void record(int seconds) {
+    final box = _heldBox;
+    if (box == null) {
+      setSeconds = seconds;
+      return;
+    }
+    box.text = '$seconds';
+    if (box == reps) rightReps.clear(); // was only suggested
+    _heldSides++;
+    _heldBox = null;
+    touched = true;
+  }
+
   /// How long the set took and the rest before it, if they were timed.
   int? setSeconds;
   int? restSeconds;
@@ -41,9 +91,9 @@ class SetDraft {
   void suggest(SetEntry set, {required bool bodyweight}) {
     String load(double w) => bodyweight && w == 0 ? '' : formatWeight(w);
     weight.text = load(set.weight);
-    reps.text = '${set.reps}';
+    reps.text = '${set.amount}';
     rightWeight.text = load(set.rightWeight ?? set.weight);
-    rightReps.text = '${set.rightReps ?? set.reps}';
+    rightReps.text = '${set.rightAmount ?? set.amount}';
   }
 
   /// Suggests what is typed in [other].

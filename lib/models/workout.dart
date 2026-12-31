@@ -26,12 +26,17 @@ enum SetOutcome {
 
 /// One set. For a unilateral exercise, weight/reps are the LEFT side
 /// and rightWeight/rightReps are the RIGHT side.
+///
+/// A hold (see [Exercise.hold]) has [holdSeconds] and 0 reps, so it adds
+/// nothing to anything that counts reps or weight x reps.
 class SetEntry {
   SetEntry({
     required this.weight,
     required this.reps,
     this.rightWeight,
     this.rightReps,
+    this.holdSeconds,
+    this.rightHoldSeconds,
     this.outcome = SetOutcome.completed,
     this.bodyWeight,
     this.setSeconds,
@@ -43,6 +48,10 @@ class SetEntry {
   int reps;
   double? rightWeight;
   int? rightReps;
+
+  /// How long it was held, or null if it wasn't a hold.
+  int? holdSeconds;
+  int? rightHoldSeconds;
   SetOutcome outcome;
 
   /// What you weighed when you did this set, if it was a bodyweight exercise.
@@ -69,13 +78,37 @@ class SetEntry {
           meters: meters,
         );
 
+  bool get isHold => holdSeconds != null;
+
+  /// What was done with the weight: reps, or seconds for a hold.
+  int get amount => holdSeconds ?? reps;
+  int? get rightAmount =>
+      !isUnilateral ? null : (isHold ? rightHoldSeconds ?? 0 : rightReps);
+
+  /// Seconds held, with both sides added together if unilateral.
+  int get heldSeconds => (holdSeconds ?? 0) + (rightHoldSeconds ?? 0);
+
+  /// Changes the numbers. The amounts are seconds if this is a hold.
+  void change(double weight, int amount, double? rightWeight, int? rightAmount) {
+    this.weight = weight;
+    this.rightWeight = rightWeight;
+    if (isHold) {
+      holdSeconds = amount;
+      rightHoldSeconds = rightAmount;
+    } else {
+      reps = amount;
+      rightReps = rightAmount;
+    }
+  }
+
   /// Everything lifted per rep (on the left side if unilateral).
   double get totalLoad => weight + (bodyWeight ?? 0);
 
   bool get isUnilateral => rightWeight != null && rightReps != null;
 
-  /// False for an attempt where not even one rep was finished.
-  bool get hasReps => reps > 0 || (rightReps ?? 0) > 0;
+  /// False for an attempt where not even one rep was finished, or that couldn't
+  /// be held at all.
+  bool get hasWork => amount > 0 || (rightAmount ?? 0) > 0;
 
   /// Load x reps, with both sides added together if unilateral.
   double get volume =>
@@ -87,6 +120,8 @@ class SetEntry {
         'reps': reps,
         if (isUnilateral) 'rightWeight': rightWeight,
         if (isUnilateral) 'rightReps': rightReps,
+        'hold': ?holdSeconds,
+        'rightHold': ?rightHoldSeconds,
         if (outcome != SetOutcome.completed) 'outcome': outcome.name,
         if (bodyWeight != null) 'bodyWeight': bodyWeight,
         if (setSeconds != null) 'setSeconds': setSeconds,
@@ -104,6 +139,8 @@ class SetEntry {
         reps: (m['reps'] as num).toInt(),
         rightWeight: (m['rightWeight'] as num?)?.toDouble(),
         rightReps: (m['rightReps'] as num?)?.toInt(),
+        holdSeconds: (m['hold'] as num?)?.toInt(),
+        rightHoldSeconds: (m['rightHold'] as num?)?.toInt(),
         outcome: SetOutcome.values.asNameMap()[m['outcome']] ?? fallback,
         bodyWeight: (m['bodyWeight'] as num?)?.toDouble(),
         setSeconds: (m['setSeconds'] as num?)?.toInt(),
@@ -122,6 +159,7 @@ class Exercise {
     this.intensity = 8,
     this.unilateral = false,
     this.bodyweight = false,
+    this.hold = false,
     this.cardio,
     this.equipment,
     this.customEquipment,
@@ -154,6 +192,10 @@ class Exercise {
   /// True if you lift your own body, e.g. pull-ups. Sets then only need the
   /// weight you added, if any.
   bool bodyweight;
+
+  /// True for an isometric exercise, e.g. a plank: you hold still, and each set
+  /// has a time instead of reps.
+  bool hold;
 
   /// True for cardio, which is logged by time instead of sets (see
   /// [SetEntry.time]). Null for workouts from before this could be chosen.
@@ -191,6 +233,16 @@ class Exercise {
     return weight == 0 ? 'BW' : 'BW + $lb';
   }
 
+  /// Reps as a number, or the seconds of a hold as a time.
+  String amountText(int amount) => hold ? formatSeconds(amount) : '$amount';
+
+  /// Goes between a weight and an [amountText].
+  String get times => hold ? ' for ' : ' × ';
+
+  /// E.g. "135 lb × 8", or "BW for 1:30" for a hold.
+  String setText(double weight, int amount) =>
+      '${loadText(weight)}$times${amountText(amount)}';
+
   /// Seconds of cardio, without the pauses.
   int get seconds =>
       isTimed ? sets.fold(0, (sum, s) => sum + (s.setSeconds ?? 0)) : 0;
@@ -199,7 +251,7 @@ class Exercise {
   double get meters => sets.fold(0, (sum, s) => sum + (s.meters ?? 0));
 
   /// True once there is any work logged. Failed attempts don't count.
-  bool get isDone => isTimed ? seconds > 0 : sets.any((s) => s.hasReps);
+  bool get isDone => isTimed ? seconds > 0 : sets.any((s) => s.hasWork);
 
   /// "Volume" = load x reps, summed over every set (and both sides).
   double get volume => sets.fold<double>(0, (sum, s) => sum + s.volume);
@@ -213,6 +265,7 @@ class Exercise {
         'intensity': intensity,
         'unilateral': unilateral,
         'bodyweight': bodyweight,
+        if (hold) 'hold': true,
         if (cardio != null) 'cardio': cardio,
         if (equipment != null) 'equipment': equipment!.name,
         if (customEquipment != null) 'customEquipment': customEquipment,
@@ -233,6 +286,7 @@ class Exercise {
       intensity: ((m['intensity'] as num?)?.toInt() ?? 8).clamp(1, 10),
       unilateral: m['unilateral'] as bool? ?? false,
       bodyweight: m['bodyweight'] as bool? ?? false,
+      hold: m['hold'] as bool? ?? false,
       cardio: m['cardio'] as bool?,
       equipment: Equipment.values.asNameMap()[m['equipment']],
       customEquipment: m['customEquipment'] as String?,
@@ -289,6 +343,10 @@ String formatMinutes(int seconds) =>
 /// Seconds of cardio in all of [exercises].
 int cardioSeconds(Iterable<Exercise> exercises) =>
     exercises.fold(0, (sum, e) => sum + e.seconds);
+
+/// Seconds of holds in all of [exercises].
+int heldSeconds(Iterable<Exercise> exercises) => exercises.fold(
+    0, (sum, e) => e.sets.fold(sum, (sum, s) => sum + s.heldSeconds));
 
 /// Sets in all of [exercises]. Cardio doesn't have any.
 int countSets(Iterable<Exercise> exercises) =>
